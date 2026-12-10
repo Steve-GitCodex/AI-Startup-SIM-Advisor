@@ -7,25 +7,22 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main>
-    <header class="bar">
-      <div>
-        <h1>Training Advisor</h1>
-        <p id="save-status" class="muted">Loading save…</p>
-      </div>
-      <div class="slot-picker">
-        <label id="slot-label" hidden>Playthrough<select id="slot"></select></label>
-        <label class="button secondary">Open file…<input id="save-picker" type="file" accept=".dat" hidden></label>
-      </div>
-    </header>
+  <header class="topbar">
+    <div>
+      <h1>Training Advisor</h1>
+      <p id="save-status" class="muted">Loading save…</p>
+    </div>
+    <div class="slot-picker">
+      <label id="slot-label" hidden>Playthrough<select id="slot"></select></label>
+      <label class="button secondary">Open file…<input id="save-picker" type="file" accept=".dat" hidden></label>
+    </div>
+  </header>
 
-    <section id="inventory" class="card" hidden></section>
-
-    <form id="request" class="card" hidden>
-      <label>Model type
-        <select name="type"></select>
-      </label>
-      <label>Target size (B)<input name="size" type="number" min="0.1" step="0.1" value="30"></label>
+  <div class="layout">
+    <form id="request" class="card sidebar" hidden>
+      <h2>Plan a model</h2>
+      <label>Model type<select name="type"></select></label>
+      <label>Target size (billions of parameters)<input name="size" type="number" min="0.1" step="0.1" value="30"></label>
       <label>Model architecture<select name="architecture"></select></label>
       <label>Deployment precision
         <select name="precision">
@@ -35,15 +32,27 @@
           <option value="FourBit">4-bit / Low VRAM (IP ×0.7)</option>
         </select>
       </label>
-      <label>Max failure (%)<input name="maxFailure" type="number" min="0.5" max="50" step="0.5" value="5"></label>
-      <label>Cooling quality<input name="cooling" type="number" min="0.5" max="3" step="0.1" value="1"></label>
-      <button type="submit" class="button">Recommend</button>
+      <details class="fold">
+        <summary>Advanced</summary>
+        <label>Max failure risk (%)<input name="maxFailure" type="number" min="0.5" max="50" step="0.5" value="5"></label>
+        <label>Cooling quality (1 = normal)<input name="cooling" type="number" min="0.5" max="3" step="0.1" value="1"></label>
+      </details>
+      <p class="muted small">Results update as you change anything.</p>
     </form>
 
-    <section id="result" class="card" hidden></section>
-    <section id="findings" class="card" hidden></section>
-    <details id="assumptions" class="card muted" hidden><summary>Assumptions</summary><ul></ul></details>
-  </main>
+    <main id="main" hidden>
+      <section id="summary" class="kpis"></section>
+      <nav class="tabs" role="tablist">
+        <button type="button" data-tab="plan" class="active">Plan</button>
+        <button type="button" data-tab="data">Data quality</button>
+        <button type="button" data-tab="architecture">Architecture</button>
+        <button type="button" data-tab="precision">Precision</button>
+        <button type="button" data-tab="hardware">Hardware</button>
+        <button type="button" data-tab="about">About</button>
+      </nav>
+      <section id="panel" class="card"></section>
+    </main>
+  </div>
 
   <script src="save-source.js"></script>
   <script src="model-types.js"></script>
@@ -55,7 +64,9 @@
   <script src="calibration.js"></script>
   <script src="optimizer.js"></script>
   <script src="diagnosis.js"></script>
+  <script src="data-quality.js"></script>
   <script src="render.js"></script>
+  <script src="render-panels.js"></script>
   <script src="ui.js"></script>
 </body>
 </html>

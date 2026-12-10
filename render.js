@@ -3,7 +3,6 @@
   const load = (key, file) => root.AISS[key] || (typeof require !== "undefined" && require(file));
   const formulas = load("formulas", "./game-formulas.js");
   const modelTypes = load("modelTypes", "./model-types.js");
-  const architectures = load("architectures", "./architectures.js");
 
   const UNITS = {
     "Input Resolution": "px (sq)", "Sample Window": " ms", "Instruction Weight": " β", "Base Resolution": "px",
@@ -64,76 +63,38 @@
 
   const rowsHtml = (rows) => rows.map((r) => `<tr><th>${escapeHtml(r.label)}</th><td class="${r.tone || ""}">${escapeHtml(r.value)}${r.note ? ` <span class="muted">${escapeHtml(r.note)}</span>` : ""}</td></tr>`).join("");
 
-  function inventoryHtml(inventory) {
-    const hw = `${fmt(inventory.totalCu)} CU and ${fmt(inventory.totalVramGb)} GB VRAM free for training`
-      + ` <span class="muted">(${inventory.gpus.length} GPUs installed · services use ${fmt(inventory.reserved.cu)} CU / ${fmt(inventory.reserved.vramGb)} GB)</span>`;
-    const dataRows = Object.entries(inventory.datasets)
-      .filter(([, d]) => d.bronzeMb + d.silverMb + d.goldMb > 0.001)
-      .map(([domain, d]) => `<tr><th>${escapeHtml(modelTypes.DOMAIN_LABELS[domain])}</th><td>${fmt(d.bronzeMb, 1)}</td><td>${fmt(d.silverMb, 1)}</td><td>${fmt(d.goldMb, 1)}</td></tr>`)
-      .join("");
-    return `<h2>What you have</h2><p>${hw}</p>
-      <table class="data"><thead><tr><th>Data (MB)</th><th>Bronze</th><th>Silver</th><th>Gold</th></tr></thead><tbody>${dataRows}</tbody></table>`;
+  const sizeLabel = (b) => `${fmt(b, 1).replace(/\.0$/, "")}B`;
+
+  function verdictHtml(request, result) {
+    const label = escapeHtml(modelTypes.get(request.type).label);
+    if (result.locked) return `<div class="verdict bad"><b>${label} is locked.</b> Research an architecture for this model type first (see the Architecture tab).</div>`;
+    if (!result.feasible) return `<div class="verdict bad"><b>Can't train a ${sizeLabel(request.targetParamsB)} ${label} safely yet.</b> Closest attempt shown; fixes are under “What to do next”.</div>`;
+    return `<div class="verdict good"><b>Ready to train a ${sizeLabel(request.targetParamsB)} ${label}.</b> Copy the settings on the left into the AI Lab.</div>`;
   }
 
-  function resultHtml(request, result, inventory) {
-    const label = modelTypes.get(request.type).label;
-    const heading = result.locked
-      ? `<h2 class="bad">${escapeHtml(label)} is locked</h2><p class="muted">Research an architecture for this model type first (see “Model architecture” below).</p>`
-      : result.feasible
-      ? `<h2>Best setup: ${fmt(request.targetParamsB, 1).replace(/\.0$/, "")}B ${escapeHtml(label)}</h2>`
-      : `<h2 class="bad">Can't train a ${fmt(request.targetParamsB, 1).replace(/\.0$/, "")}B ${escapeHtml(label)} safely yet</h2><p class="muted">Closest attempt below; the fixes are listed under “What to do next”.</p>`;
-    const calibration = result.projection.calibrated
-      ? "Tuned to your last run of this model type."
-      : "Not tuned yet (no previous run of this type in your save), so the game may show somewhat different numbers.";
-    const alts = result.alternatives.map((a) => `<tr><td>${a.settings.epochs}</td><td>${a.settings.batchSize}</td><td>+${fmt(a.projection.TotalIpGain)} IP</td><td>${gameClock(a.projection.EstimatedSeconds)}</td><td>${pct(a.projection.OverfitRisk)}</td><td>${pct(a.projection.FailureChance)}</td></tr>`).join("");
-    return `${heading}<div class="columns">
-        <div><h3>Set these in the AI Lab</h3><table class="kv">${rowsHtml(labSettings(request.type, result))}</table></div>
-        <div><h3>The game's forecast should read</h3><table class="kv">${rowsHtml(forecast(result, inventory))}</table>
-          <p class="muted small">${calibration}</p></div>
-      </div>${architectureHtml(request.type, result, inventory)}${precisionHtml(result, inventory)}${alts ? `<details class="alts"><summary>Other good options</summary><table class="data"><thead><tr><th>Epochs</th><th>Batch</th><th>IP</th><th>Time</th><th>Overfit</th><th>Failure</th></tr></thead><tbody>${alts}</tbody></table></details>` : ""}`;
-  }
-
-  function architectureHtml(type, result, inventory) {
-    const unlocked = new Set(inventory.research || []);
-    const chosenId = result.architectureChoice && result.architectureChoice.id;
-    const rows = architectures.forType(type).map((a) => {
-      const status = unlocked.has(a.id) ? `<span class="good">researched</span>` : `<span class="muted">needs research</span>`;
-      return `<tr${a.id === chosenId ? " class=\"chosen\"" : ""}><td>${escapeHtml(a.name)}</td><td>×${a.ip}</td><td>×${a.time}</td><td>×${a.vram}</td><td>${status}</td></tr>`;
-    }).join("");
-    const why = result.locked
-      ? `You haven't researched any ${escapeHtml(modelTypes.get(type).label)} architecture yet, so the game won't let you train this type. Research one first.`
-      : result.architectureAuto
-        ? `Picked <b>${escapeHtml(result.architectureChoice.name)}</b>: the researched architecture that gives the most IP while staying within your VRAM and failure limit.`
-        : `You chose <b>${escapeHtml(result.architectureChoice.name)}</b>. Pick “Auto” to let the advisor choose.`;
-    return `<details class="alts"><summary>Model architecture: what it changes</summary>
-      <p class="small">Each architecture multiplies the run's IP, training time and training VRAM. Higher-tier ones earn far more IP but
-      usually take longer and need more VRAM. New ones are unlocked in Research.</p><p class="small">${why}</p>
-      <table class="data"><thead><tr><th>Architecture</th><th>IP</th><th>Time</th><th>VRAM</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></details>`;
-  }
-
-  function precisionHtml(result, inventory) {
-    const rows = result.precisionOptions.map((o) => {
-      const p = formulas.PRECISION[o.precision];
-      const chosen = o.precision === result.precision ? " class=\"chosen\"" : "";
-      const fit = o.fits ? `<span class="good">fits</span>` : `<span class="bad">needs ${fmt(o.vramGb - inventory.totalVramGb)} GB more</span>`;
-      return `<tr${chosen}><td>${escapeHtml(p.label)}</td><td>+${fmt(o.ipGain)} IP</td><td>${fmt(o.vramGb, 1)} GB</td><td>${fmt(o.cu)} CU</td><td>${fit}</td></tr>`;
-    }).join("");
-    const why = result.precisionAuto
-      ? `Picked <b>${escapeHtml(formulas.PRECISION[result.precision].label)}</b>: the highest-IP option whose running cost fits your ${fmt(inventory.totalVramGb)} GB of free VRAM.`
-      : `You chose <b>${escapeHtml(formulas.PRECISION[result.precision].label)}</b>. Pick “Auto” to let the advisor choose.`;
-    return `<details class="alts" open><summary>Deployment precision: what it means</summary>
-      <p class="small">Precision is how much detail the finished model keeps when it runs in your services. Lower precision (4-bit) compresses it, so it
-      needs far less VRAM to serve customers, but the game pays out less IP for the training run. It does <b>not</b> change training VRAM, time or risk.</p>
-      <p class="small">${why}</p>
-      <table class="data"><thead><tr><th>Precision</th><th>IP from this run</th><th>VRAM to run it</th><th>CU to run it</th><th>Your free VRAM</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+  function alternativesHtml(result) {
+    if (!result.alternatives.length) return "";
+    const rows = result.alternatives.map((a) => `<tr><td>${a.settings.epochs}</td><td>${a.settings.batchSize}</td><td>+${fmt(a.projection.TotalIpGain)} IP</td><td>${gameClock(a.projection.EstimatedSeconds)}</td><td>${pct(a.projection.OverfitRisk)}</td><td>${pct(a.projection.FailureChance)}</td></tr>`).join("");
+    return `<details class="fold"><summary>Other good options</summary><table class="data"><thead><tr><th>Epochs</th><th>Batch</th><th>IP</th><th>Time</th><th>Overfit</th><th>Failure</th></tr></thead><tbody>${rows}</tbody></table></details>`;
   }
 
   function findingsHtml(findings) {
-    if (findings.length === 0) return `<h2>What to do next</h2><p class="good">Nothing to fix. This is close to the best your hardware and data allow.</p>`;
+    if (findings.length === 0) return `<h3>What to do next</h3><p class="good">Nothing to fix. This is close to the best your hardware and data allow.</p>`;
     const items = findings.map((f) => `<li><span class="tag ${f.severity === "blocker" ? "bad" : "warn"}">${f.severity === "blocker" ? "Must fix" : "Optional"}</span>${escapeHtml(f.message)}</li>`).join("");
-    return `<h2>What to do next</h2><ol class="actions">${items}</ol>`;
+    return `<h3>What to do next</h3><ol class="actions">${items}</ol>`;
   }
 
-  ns.render = { gameClock, labSettings, forecast, inventoryHtml, resultHtml, findingsHtml, escapeHtml };
+  function planHtml(request, result, inventory, findings) {
+    if (result.locked) return `${verdictHtml(request, result)}<div class="panel-box">${findingsHtml(findings)}</div>`;
+    const calibration = result.projection.calibrated
+      ? "Tuned to your last run of this model type."
+      : "Not tuned yet (no previous run of this type in this playthrough), so the game may show somewhat different numbers.";
+    return `${verdictHtml(request, result)}<div class="columns">
+        <div class="panel-box"><h3>Set these in the AI Lab</h3><table class="kv">${rowsHtml(labSettings(request.type, result))}</table></div>
+        <div class="panel-box"><h3>The game's forecast should read</h3><table class="kv">${rowsHtml(forecast(result, inventory))}</table>
+          <p class="muted small">${calibration}</p></div>
+      </div><div class="panel-box">${findingsHtml(findings)}</div>${alternativesHtml(result)}`;
+  }
+  ns.render = { gameClock, labSettings, forecast, planHtml, findingsHtml, rowsHtml, escapeHtml, fmt, pct, sizeLabel };
   if (typeof module !== "undefined") module.exports = ns.render;
 })(globalThis);

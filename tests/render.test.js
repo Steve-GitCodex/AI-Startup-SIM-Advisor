@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const render = require("../render.js");
+const panels = require("../render-panels.js");
 const optimizer = require("../optimizer.js");
 const { loadInventory } = require("./helpers.js");
 
@@ -34,8 +35,23 @@ test("forecast uses the game's Live Forecast rows", async () => {
 test("result explains deployment precision and marks which options fit", async () => {
   const inv = await loadInventory();
   const result = optimizer.recommend({ ...inv, totalVramGb: 80 }, { type: "LLM", targetParamsB: 30, precision: "Auto" });
-  const html = render.resultHtml({ type: "LLM", targetParamsB: 30 }, result, { ...inv, totalVramGb: 80 });
-  assert.match(html, /Deployment precision: what it means/);
+  const html = panels.precisionHtml(result, { ...inv, totalVramGb: 80 });
   assert.match(html, /needs \d+ GB more/);
   assert.match(html, /Picked <b>8-bit \/ Balanced<\/b>/);
+});
+test("data tab shows the quality mix for the chosen model and every kind of data", async () => {
+  const inv = await loadInventory();
+  const html = panels.dataHtml(inv, "ImageGen");
+  assert.match(html, /counts 60%/);
+  assert.match(html, /What Bronze, Silver and Gold mean/);
+  assert.match(html, /class="tier goldMb"/);
+  assert.match(panels.tierBar({ bronzeMb: 1, silverMb: 1, goldMb: 2 }, 4), /width:50\.00%/);
+});
+
+test("plan view puts the verdict first and includes next steps", async () => {
+  const inv = await loadInventory();
+  const request = { type: "LLM", targetParamsB: 8 };
+  const html = render.planHtml(request, optimizer.recommend(inv, request), inv, []);
+  assert.match(html, /^<div class="verdict good"><b>Ready to train an? 8B Large Language Model/);
+  assert.match(html, /What to do next/);
 });

@@ -1,5 +1,12 @@
 (function (root) {
-  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render } = root.AISS;
+  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels } = root.AISS;
+  const TAB_KEY = "aiss-advisor-tab";
+  const EXTRA_NOTES = [
+    "Cooling isn't read from the save yet; set it under Advanced (1 = normal).",
+    "Image Generation can use your Vision data at 60%; Edge AI can use all of it.",
+  ];
+  let activeTab = location.hash.slice(1) || localStorage.getItem(TAB_KEY) || "plan";
+  let lastView = null;
   const $ = (id) => document.getElementById(id);
   const SLOT_KEY = "aiss-advisor-slot";
   const decoded = new Map();
@@ -7,18 +14,12 @@
   let currentSlot = null;
   let manualFile = false;
 
-  function show(id, html) {
-    $(id).hidden = false;
-    $(id).innerHTML = html;
-  }
-
   function showSave(save, label, isNewPlaythrough) {
     inventory = saveReader.extractInventory(save);
     $("save-status").textContent = label;
-    show("inventory", render.inventoryHtml(inventory));
     if (isNewPlaythrough) preselectFromLastRun(); else fillArchitectures();
     $("request").hidden = false;
-    $("assumptions").hidden = false;
+    $("main").hidden = false;
     runRecommendation();
   }
 
@@ -52,8 +53,23 @@
       targetParamsB: Math.max(0.1, Number(form.get("size")) || 1), maxFailure: (Number(form.get("maxFailure")) || 5) / 100,
     };
     const result = optimizer.recommend(inventory, request);
-    show("result", render.resultHtml(request, result, inventory));
-    show("findings", render.findingsHtml(diagnosis.diagnose(inventory, request, result)));
+    lastView = { request, result, findings: diagnosis.diagnose(inventory, request, result) };
+    $("summary").innerHTML = renderPanels.summaryHtml(inventory, request.type);
+    renderTab();
+  }
+
+  function tabHtml(tab, { request, result, findings }) {
+    if (tab === "data") return renderPanels.dataHtml(inventory, request.type);
+    if (tab === "architecture") return renderPanels.architectureHtml(request.type, result, inventory);
+    if (tab === "precision") return renderPanels.precisionHtml(result, inventory);
+    if (tab === "hardware") return renderPanels.hardwareHtml(inventory);
+    if (tab === "about") return `<div class="panel-box"><h3>How the numbers are made</h3><ul>${formulas.ASSUMPTIONS.concat(EXTRA_NOTES).map((a) => `<li>${render.escapeHtml(a)}</li>`).join("")}</ul></div>`;
+    return render.planHtml(request, result, inventory, findings);
+  }
+
+  function renderTab() {
+    for (const b of document.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.tab === activeTab);
+    if (lastView) $("panel").innerHTML = tabHtml(activeTab, lastView);
   }
 
   async function refreshSlots(slots, changed) {
@@ -96,10 +112,13 @@
   function init() {
     $("request").elements.type.innerHTML = Object.entries(modelTypes.TYPES)
       .map(([id, def]) => `<option value="${id}">${render.escapeHtml(def.label)}</option>`).join("");
-    $("assumptions").querySelector("ul").innerHTML = formulas.ASSUMPTIONS.concat([
-      "Cooling isn't read from the save yet; set it in the form (1 = normal).",
-      "Image Generation can use your Vision data at 60%; Edge AI can use all of it.",
-    ]).map((a) => `<li>${render.escapeHtml(a)}</li>`).join("");
+    for (const b of document.querySelectorAll(".tabs button")) {
+      b.addEventListener("click", () => {
+        activeTab = b.dataset.tab;
+        localStorage.setItem(TAB_KEY, activeTab);
+        renderTab();
+      });
+    }
     $("request").addEventListener("submit", (e) => { e.preventDefault(); runRecommendation(); });
     $("request").addEventListener("change", (e) => {
       if (e.target.name === "type") fillArchitectures();
