@@ -60,11 +60,13 @@ function showPanel() {
   panel.setAlwaysOnTop(true, "screen-saver");
   bubble.raise();
   bubble.setPanelOpen(true);
+  if (!globalShortcut.isRegistered("Escape")) globalShortcut.register("Escape", hidePanel);
 }
 
 function hidePanel() {
   panel.hide();
   bubble.setPanelOpen(false);
+  globalShortcut.unregister("Escape");
 }
 
 const togglePanel = () => (panel.isVisible() ? hidePanel() : showPanel());
