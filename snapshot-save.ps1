@@ -1,7 +1,9 @@
 param([Parameter(Mandatory = $true)][string]$Out)
 
-$src = Join-Path $env:USERPROFILE 'AppData\LocalLow\DefaultCompany\AI Startup Simulator\Saves\save_0.dat'
-if (-not (Test-Path -LiteralPath $src)) { exit 0 }
+$dir = Join-Path $env:USERPROFILE 'AppData\LocalLow\DefaultCompany\AI Startup Simulator\Saves'
+$latest = Get-ChildItem -LiteralPath $dir -Filter 'save_*.dat' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($null -eq $latest) { exit 0 }
+$src = $latest.FullName
 
 $bytes = $null
 for ($i = 0; $i -lt 3 -and $null -eq $bytes; $i++) {

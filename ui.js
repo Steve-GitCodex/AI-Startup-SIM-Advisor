@@ -100,9 +100,9 @@
     const snap = root.AISS_SAVE;
     if (snap && snap.base64) {
       const when = new Date(snap.modified).toLocaleString();
-      loadBytes(base64ToBytes(snap.base64), `save_0.dat · saved ${when}`);
+      loadBytes(base64ToBytes(snap.base64), `${snap.path.split(/[\\/]/).pop()} · saved ${when}`);
     } else {
-      $("save-status").textContent = "No save loaded. Open this page with “Open Advisor.cmd”, or use “Change save…” and pick save_0.dat.";
+      $("save-status").textContent = "No save loaded. Open this page with “Open Advisor.cmd”, or use “Change save…” and pick your save_N.dat.";
     }
   }
 
