@@ -14,10 +14,10 @@ test("settings are listed in the AI Lab's order with the game's units and no sli
   const inv = await loadInventory();
   const result = optimizer.recommend(inv, { type: "Vision", targetParamsB: 30, precision: "FourBit" });
   const rows = render.labSettings("Vision", result);
-  assert.deepStrictEqual(rows.map((r) => r.label).slice(0, 5), ["Architecture depth", "Representation width", "Deployment precision", "Epochs", "Batch Size"]);
-  assert.match(rows[0].value, /^\d+ blocks$/);
-  assert.match(rows[1].value, /^[\d,]+ dimensions$/);
-  assert.strictEqual(rows[2].value, "4-bit / Low VRAM");
+  assert.deepStrictEqual(rows.map((r) => r.label).slice(0, 6), ["Model architecture", "Architecture depth", "Representation width", "Deployment precision", "Epochs", "Batch Size"]);
+  assert.match(rows[1].value, /^\d+ blocks$/);
+  assert.match(rows[2].value, /^[\d,]+ dimensions$/);
+  assert.strictEqual(rows[3].value, "4-bit / Low VRAM");
   assert.match(rows.find((r) => r.label === "Input Resolution").value, /^\d+px \(sq\)$/);
   for (const r of rows) assert.doesNotMatch(r.value, /%$/, r.label);
 });

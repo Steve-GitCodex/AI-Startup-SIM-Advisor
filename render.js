@@ -3,6 +3,7 @@
   const load = (key, file) => root.AISS[key] || (typeof require !== "undefined" && require(file));
   const formulas = load("formulas", "./game-formulas.js");
   const modelTypes = load("modelTypes", "./model-types.js");
+  const architectures = load("architectures", "./architectures.js");
 
   const UNITS = {
     "Input Resolution": "px (sq)", "Sample Window": " ms", "Instruction Weight": " β", "Base Resolution": "px",
@@ -33,6 +34,7 @@
       .filter(([name, v]) => !HIDDEN_PARAMETERS.has(name) && Number.isFinite(v))
       .map(([name, v]) => ({ label: name, value: `${smart(v)}${UNITS[name] || ""}` }));
     return [
+      { label: "Model architecture", value: result.architectureChoice && result.architectureChoice.id ? result.architectureChoice.name : "—" },
       { label: "Architecture depth", value: `${a.depthBlocks} blocks` },
       { label: "Representation width", value: `${fmt(a.widthDimension)} dimensions` },
       { label: "Deployment precision", value: formulas.PRECISION[result.precision].label },
@@ -75,7 +77,9 @@
 
   function resultHtml(request, result, inventory) {
     const label = modelTypes.get(request.type).label;
-    const heading = result.feasible
+    const heading = result.locked
+      ? `<h2 class="bad">${escapeHtml(label)} is locked</h2><p class="muted">Research an architecture for this model type first (see “Model architecture” below).</p>`
+      : result.feasible
       ? `<h2>Best setup: ${fmt(request.targetParamsB, 1).replace(/\.0$/, "")}B ${escapeHtml(label)}</h2>`
       : `<h2 class="bad">Can't train a ${fmt(request.targetParamsB, 1).replace(/\.0$/, "")}B ${escapeHtml(label)} safely yet</h2><p class="muted">Closest attempt below; the fixes are listed under “What to do next”.</p>`;
     const calibration = result.projection.calibrated
@@ -86,7 +90,25 @@
         <div><h3>Set these in the AI Lab</h3><table class="kv">${rowsHtml(labSettings(request.type, result))}</table></div>
         <div><h3>The game's forecast should read</h3><table class="kv">${rowsHtml(forecast(result, inventory))}</table>
           <p class="muted small">${calibration}</p></div>
-      </div>${precisionHtml(result, inventory)}${alts ? `<details class="alts"><summary>Other good options</summary><table class="data"><thead><tr><th>Epochs</th><th>Batch</th><th>IP</th><th>Time</th><th>Overfit</th><th>Failure</th></tr></thead><tbody>${alts}</tbody></table></details>` : ""}`;
+      </div>${architectureHtml(request.type, result, inventory)}${precisionHtml(result, inventory)}${alts ? `<details class="alts"><summary>Other good options</summary><table class="data"><thead><tr><th>Epochs</th><th>Batch</th><th>IP</th><th>Time</th><th>Overfit</th><th>Failure</th></tr></thead><tbody>${alts}</tbody></table></details>` : ""}`;
+  }
+
+  function architectureHtml(type, result, inventory) {
+    const unlocked = new Set(inventory.research || []);
+    const chosenId = result.architectureChoice && result.architectureChoice.id;
+    const rows = architectures.forType(type).map((a) => {
+      const status = unlocked.has(a.id) ? `<span class="good">researched</span>` : `<span class="muted">needs research</span>`;
+      return `<tr${a.id === chosenId ? " class=\"chosen\"" : ""}><td>${escapeHtml(a.name)}</td><td>×${a.ip}</td><td>×${a.time}</td><td>×${a.vram}</td><td>${status}</td></tr>`;
+    }).join("");
+    const why = result.locked
+      ? `You haven't researched any ${escapeHtml(modelTypes.get(type).label)} architecture yet, so the game won't let you train this type. Research one first.`
+      : result.architectureAuto
+        ? `Picked <b>${escapeHtml(result.architectureChoice.name)}</b>: the researched architecture that gives the most IP while staying within your VRAM and failure limit.`
+        : `You chose <b>${escapeHtml(result.architectureChoice.name)}</b>. Pick “Auto” to let the advisor choose.`;
+    return `<details class="alts"><summary>Model architecture: what it changes</summary>
+      <p class="small">Each architecture multiplies the run's IP, training time and training VRAM. Higher-tier ones earn far more IP but
+      usually take longer and need more VRAM. New ones are unlocked in Research.</p><p class="small">${why}</p>
+      <table class="data"><thead><tr><th>Architecture</th><th>IP</th><th>Time</th><th>VRAM</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></details>`;
   }
 
   function precisionHtml(result, inventory) {

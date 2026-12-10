@@ -2,6 +2,8 @@
   const ns = (root.AISS = root.AISS || {});
   const formulas = root.AISS.formulas || (typeof require !== "undefined" && require("./game-formulas.js"));
   const rf = root.AISS.resourceFactor || (typeof require !== "undefined" && require("./resource-factor.js"));
+  const architectures = root.AISS.architectures || require("./architectures.js");
+  const { vramPenalty } = architectures;
   const modelTypes = root.AISS.modelTypes || (typeof require !== "undefined" && require("./model-types.js"));
 
   const SCALED_FIELDS = ["RequiredVramGb", "EstimatedSeconds", "TotalIpGain", "QualityMultiplier", "FinalLossEstimate"];
@@ -32,10 +34,15 @@
     const ratios = {};
     for (const f of SCALED_FIELDS) ratios[f] = finite(tuned[f]) && finite(game[f]) ? game[f] / tuned[f] : 1;
     ratios.TotalIpGain /= (formulas.PRECISION[lastRun.precision] || formulas.PRECISION.Float16).ip;
+    const arch = architectures.multipliers(architectures.byId(lastRun.architecture) || architectures.NEUTRAL);
+    ratios.TotalIpGain /= arch.ip;
+    ratios.QualityMultiplier /= arch.ip;
+    ratios.FinalLossEstimate *= Math.sqrt(arch.ip);
+    ratios.EstimatedSeconds /= arch.time;
+    ratios.RequiredVramGb /= arch.vram;
     return { type: lastRun.type, optimizerEfficiency, optimizerStability, ratios, source: "last-run" };
   }
 
-  const vramPenalty = (pressure) => 1.25 * Math.max(0, pressure - 0.88);
 
   function apply(projection, calibration, type, totalVramGb) {
     if (calibration.type !== type) return { ...projection, calibrated: false };

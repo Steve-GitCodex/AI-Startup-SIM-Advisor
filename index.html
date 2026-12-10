@@ -23,6 +23,7 @@
         <select name="type"></select>
       </label>
       <label>Target size (B)<input name="size" type="number" min="0.1" step="0.1" value="30"></label>
+      <label>Model architecture<select name="architecture"></select></label>
       <label>Deployment precision
         <select name="precision">
           <option value="Auto">Auto (best that fits)</option>
@@ -45,6 +46,7 @@
   <script src="model-types.js"></script>
   <script src="save-reader.js"></script>
   <script src="game-formulas.js"></script>
+  <script src="architectures.js"></script>
   <script src="resource-factor.js"></script>
   <script src="model-sizing.js"></script>
   <script src="calibration.js"></script>

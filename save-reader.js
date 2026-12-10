@@ -65,7 +65,7 @@
     const names = lab.ParameterNames || [];
     const values = lab.ParameterValues || [];
     const parameters = Object.fromEntries(names.map((n, i) => [n, values[i]]));
-    return { type: lab.Type, precision: PRECISION_BY_MODE[lab.Quantization] || "FourBit", scale: lab.Scale, depth: lab.Depth, width: lab.Width, parameters, projection: lab.Projection || null };
+    return { type: lab.Type, precision: PRECISION_BY_MODE[lab.Quantization] || "FourBit", architecture: lab.Architecture || null, scale: lab.Scale, depth: lab.Depth, width: lab.Width, parameters, projection: lab.Projection || null };
   }
 
   function extractInventory(save) {
