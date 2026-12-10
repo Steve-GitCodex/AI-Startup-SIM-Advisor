@@ -30,3 +30,12 @@ test("forecast uses the game's Live Forecast rows", async () => {
   assert.match(rows[3].value, /^\+[\d,]+ IP$/);
   assert.match(rows[0].value, /^[\d.]+B$/);
 });
+
+test("result explains deployment precision and marks which options fit", async () => {
+  const inv = await loadInventory();
+  const result = optimizer.recommend({ ...inv, totalVramGb: 80 }, { type: "LLM", targetParamsB: 30, precision: "Auto" });
+  const html = render.resultHtml({ type: "LLM", targetParamsB: 30 }, result, { ...inv, totalVramGb: 80 });
+  assert.match(html, /Deployment precision: what it means/);
+  assert.match(html, /needs \d+ GB more/);
+  assert.match(html, /Picked <b>8-bit \/ Balanced<\/b>/);
+});

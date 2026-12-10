@@ -11,9 +11,19 @@
   const BATCHES = [8, 16, 32, 64, 128, 256, 512, 1024];
   const INTERCONNECT = 0.9;
   const DEFAULT_MAX_FAILURE = 0.05;
-  const DEFAULT_PRECISION = "Float16";
+  const PRECISION_ORDER = ["Float16", "EightBit", "FourBit"];
 
-  const precisionOf = (request) => (formulas.PRECISION[request.precision] ? request.precision : DEFAULT_PRECISION);
+  function precisionOptions(inventory, request, baseIpGain) {
+    return PRECISION_ORDER.map((precision) => {
+      const serving = formulas.deploymentResources(request.targetParamsB, precision);
+      return { precision, ...serving, ipGain: baseIpGain * formulas.PRECISION[precision].ip, fits: serving.vramGb <= inventory.totalVramGb };
+    });
+  }
+
+  function precisionOf(request, inventory) {
+    if (formulas.PRECISION[request.precision]) return request.precision;
+    return PRECISION_ORDER.find((p) => formulas.deploymentResources(request.targetParamsB, p).vramGb <= inventory.totalVramGb) || "FourBit";
+  }
 
   const dataFor = (inventory, type) => modelTypes.usableData(inventory.datasets, type);
 
@@ -35,7 +45,7 @@
       regularization: settings.parameters.Regularization ?? 0.15, validationSplit: settings.parameters["Validation Split"] ?? 0.1,
     };
     const projection = calibration.apply(formulas.project(input), tuning, request.type, inventory.totalVramGb);
-    const ip = formulas.PRECISION[precisionOf(request)].ip;
+    const ip = formulas.PRECISION[precisionOf(request, inventory)].ip;
     return { ...projection, BaseIpGain: projection.BaseIpGain * ip, TotalIpGain: projection.TotalIpGain * ip, input };
   }
 
@@ -55,22 +65,26 @@
     return out;
   }
 
-  function recommend(inventory, request) {
+  function recommend(inventory, rawRequest) {
+    const request = { ...rawRequest, precision: precisionOf(rawRequest, inventory) };
     const maxFailure = request.maxFailure ?? DEFAULT_MAX_FAILURE;
     const cal = calibration.fromLastRun(inventory.lastRun, inventory);
     const evaluated = candidates(inventory, request).map((settings) => ({ settings, projection: evaluate(inventory, request, settings, cal) }));
     const ok = evaluated.filter((c) => c.projection.HasEnoughVram && c.projection.HasEnoughData && c.projection.FailureChance <= maxFailure);
     const design = {
       architecture: sizing.balancedArchitecture(request.type, request.targetParamsB),
-      precision: precisionOf(request),
-      serving: formulas.deploymentResources(request.targetParamsB, precisionOf(request)),
+      precision: request.precision,
+      precisionAuto: !formulas.PRECISION[rawRequest.precision],
+      serving: formulas.deploymentResources(request.targetParamsB, request.precision),
     };
     if (ok.length === 0) {
       const fallback = evaluated.reduce((a, b) => (b.projection.FailureChance + b.projection.VramPressure < a.projection.FailureChance + a.projection.VramPressure ? b : a));
-      return { feasible: false, settings: fallback.settings, projection: fallback.projection, alternatives: [], ...design };
+      const options = precisionOptions(inventory, request, fallback.projection.TotalIpGain / formulas.PRECISION[request.precision].ip);
+      return { feasible: false, settings: fallback.settings, projection: fallback.projection, alternatives: [], precisionOptions: options, ...design };
     }
     ok.sort((a, b) => better(b, a));
-    return { feasible: true, settings: ok[0].settings, projection: ok[0].projection, alternatives: ok.slice(1, 4), ...design };
+    const options = precisionOptions(inventory, request, ok[0].projection.TotalIpGain / formulas.PRECISION[request.precision].ip);
+    return { feasible: true, settings: ok[0].settings, projection: ok[0].projection, alternatives: ok.slice(1, 4), precisionOptions: options, ...design };
   }
 
   ns.optimizer = { recommend, evaluate, score, dataFor };

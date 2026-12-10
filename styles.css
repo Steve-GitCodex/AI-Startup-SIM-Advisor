@@ -60,3 +60,5 @@ table.data th:first-child, table.data td:first-child { text-align: left; }
 table.data thead th { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
 .actions { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 select[name="type"] { width: 13rem; }
+tr.chosen td { font-weight: 700; }
+summary { cursor: pointer; font-weight: 600; }

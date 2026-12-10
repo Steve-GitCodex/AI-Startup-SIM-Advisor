@@ -48,3 +48,13 @@ test("deployment precision scales IP only, and the result carries the depth/widt
   assert.ok(fp16.architecture.depthBlocks >= 8 && fp16.architecture.widthDimension >= 512);
   assert.ok(fp16.serving.vramGb > fourBit.serving.vramGb);
 });
+test("auto precision picks the highest-IP option whose deployment VRAM fits what's free", async () => {
+  const inv = await loadInventory();
+  const roomy = optimizer.recommend({ ...inv, totalVramGb: 500 }, { type: "LLM", targetParamsB: 30, precision: "Auto" });
+  assert.strictEqual(roomy.precision, "Float16");
+  const tight = optimizer.recommend({ ...inv, totalVramGb: 80 }, { type: "LLM", targetParamsB: 30, precision: "Auto" });
+  assert.strictEqual(tight.precision, "EightBit");
+  assert.deepStrictEqual(tight.precisionOptions.map((o) => [o.precision, o.fits]), [["Float16", false], ["EightBit", true], ["FourBit", true]]);
+  const ips = tight.precisionOptions.map((o) => o.ipGain);
+  assert.ok(Math.abs(ips[1] / ips[0] - 0.88) < 1e-9 && Math.abs(ips[2] / ips[0] - 0.7) < 1e-9);
+});

@@ -86,7 +86,24 @@
         <div><h3>Set these in the AI Lab</h3><table class="kv">${rowsHtml(labSettings(request.type, result))}</table></div>
         <div><h3>The game's forecast should read</h3><table class="kv">${rowsHtml(forecast(result, inventory))}</table>
           <p class="muted small">${calibration}</p></div>
-      </div>${alts ? `<details class="alts"><summary>Other good options</summary><table class="data"><thead><tr><th>Epochs</th><th>Batch</th><th>IP</th><th>Time</th><th>Overfit</th><th>Failure</th></tr></thead><tbody>${alts}</tbody></table></details>` : ""}`;
+      </div>${precisionHtml(result, inventory)}${alts ? `<details class="alts"><summary>Other good options</summary><table class="data"><thead><tr><th>Epochs</th><th>Batch</th><th>IP</th><th>Time</th><th>Overfit</th><th>Failure</th></tr></thead><tbody>${alts}</tbody></table></details>` : ""}`;
+  }
+
+  function precisionHtml(result, inventory) {
+    const rows = result.precisionOptions.map((o) => {
+      const p = formulas.PRECISION[o.precision];
+      const chosen = o.precision === result.precision ? " class=\"chosen\"" : "";
+      const fit = o.fits ? `<span class="good">fits</span>` : `<span class="bad">needs ${fmt(o.vramGb - inventory.totalVramGb)} GB more</span>`;
+      return `<tr${chosen}><td>${escapeHtml(p.label)}</td><td>+${fmt(o.ipGain)} IP</td><td>${fmt(o.vramGb, 1)} GB</td><td>${fmt(o.cu)} CU</td><td>${fit}</td></tr>`;
+    }).join("");
+    const why = result.precisionAuto
+      ? `Picked <b>${escapeHtml(formulas.PRECISION[result.precision].label)}</b>: the highest-IP option whose running cost fits your ${fmt(inventory.totalVramGb)} GB of free VRAM.`
+      : `You chose <b>${escapeHtml(formulas.PRECISION[result.precision].label)}</b>. Pick “Auto” to let the advisor choose.`;
+    return `<details class="alts" open><summary>Deployment precision: what it means</summary>
+      <p class="small">Precision is how much detail the finished model keeps when it runs in your services. Lower precision (4-bit) compresses it, so it
+      needs far less VRAM to serve customers, but the game pays out less IP for the training run. It does <b>not</b> change training VRAM, time or risk.</p>
+      <p class="small">${why}</p>
+      <table class="data"><thead><tr><th>Precision</th><th>IP from this run</th><th>VRAM to run it</th><th>CU to run it</th><th>Your free VRAM</th></tr></thead><tbody>${rows}</tbody></table></details>`;
   }
 
   function findingsHtml(findings) {
