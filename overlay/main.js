@@ -3,6 +3,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
+const { watchGame } = require("./game-watch.js");
 
 const ADVISOR_URL = "http://localhost:47615/?overlay=1";
 const SERVER_SCRIPT = path.join(__dirname, "..", "advisor-server.ps1");
@@ -81,6 +82,28 @@ function buildMenu() {
     ],
   }]);
 }
+const HINT_CSS = `#overlay-hint { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 4px 10px; font: 12px system-ui, "Segoe UI", sans-serif;
+  color: #9aa3b2; background: rgba(15,17,21,0.96); border-top: 1px solid #2a2f3a; display: flex; justify-content: space-between; gap: 8px; }
+  #overlay-hint b { color: #e6e9ef; font-weight: 600; } body { padding-bottom: 28px; }`;
+
+function showHint(gameRunning) {
+  const game = gameRunning ? "<span style=\"color:#4ade80\">● game running</span>" : "<span>○ game not running</span>";
+  const html = `<span><b>Ctrl+Shift+A</b> hide · <b>Ctrl+Shift+C</b> click-through</span>${game}`;
+  win.webContents.executeJavaScript(`(() => { let el = document.getElementById("overlay-hint");
+    if (!el) { el = document.createElement("div"); el.id = "overlay-hint"; document.body.appendChild(el); }
+    el.innerHTML = ${JSON.stringify(html)}; })()`).catch(() => {});
+}
+
+let gameRunning = false;
+
+function onGameChange(running, first) {
+  gameRunning = running;
+  showHint(running);
+  if (first) return;
+  if (running) { win.showInactive(); win.setAlwaysOnTop(true, "screen-saver"); }
+  else win.hide();
+}
+
 async function createWindow() {
   await ensureServer();
   win = new BrowserWindow({
@@ -94,8 +117,10 @@ async function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("http://localhost:47615/")) e.preventDefault(); });
   win.on("close", () => fs.writeFileSync(boundsFile(), JSON.stringify(win.getBounds())));
+  win.webContents.on("did-finish-load", () => { win.webContents.insertCSS(HINT_CSS); showHint(gameRunning); });
   await win.loadURL(ADVISOR_URL);
   registerShortcuts();
+  watchGame(onGameChange);
 }
 
 app.whenReady().then(createWindow);

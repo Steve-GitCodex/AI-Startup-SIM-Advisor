@@ -18,6 +18,8 @@ Logic files (`game-formulas.js`, `optimizer.js`, `diagnosis.js`, …) have no UI
 - **Ctrl+Shift+O** see-through: solid → 95% → 85%
 - **Ctrl+Shift+C** click-through on/off (clicks pass to the game)
 
+The overlay notices when the game starts or quits: it pops up when you launch the game and hides when you close it. A hint bar at the bottom shows the two main shortcuts and whether the game is running.
+
 All three are also in the window's **Overlay** menu, with the shortcuts listed next to them.
 
 First-time setup: `cd overlay && npm install && npm approve-scripts electron && npm rebuild electron`.
