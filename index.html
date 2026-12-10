@@ -27,6 +27,13 @@
         </select>
       </label>
       <label>Target size (B)<input name="size" type="number" min="0.1" step="0.1" value="30"></label>
+      <label>Deployment precision
+        <select name="precision">
+          <option value="Float16">FP16 / High fidelity (IP ×1.0)</option>
+          <option value="EightBit">8-bit / Balanced (IP ×0.88)</option>
+          <option value="FourBit">4-bit / Low VRAM (IP ×0.7)</option>
+        </select>
+      </label>
       <label>Max failure (%)<input name="maxFailure" type="number" min="0.5" max="50" step="0.5" value="5"></label>
       <label>Cooling quality<input name="cooling" type="number" min="0.5" max="3" step="0.1" value="1"></label>
       <button type="submit" class="button">Recommend</button>
@@ -41,6 +48,7 @@
   <script src="save-reader.js"></script>
   <script src="game-formulas.js"></script>
   <script src="resource-factor.js"></script>
+  <script src="model-sizing.js"></script>
   <script src="calibration.js"></script>
   <script src="optimizer.js"></script>
   <script src="diagnosis.js"></script>

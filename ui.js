@@ -33,7 +33,7 @@
     const tiers = (x) => `${fmt(x.bronzeMb, 1)} / ${fmt(x.silverMb, 1)} / ${fmt(x.goldMb, 1)}`;
     $("inventory").hidden = false;
     $("inventory").innerHTML = `<h2>What you have</h2><div class="grid">
-      ${stat("GPUs", inventory.gpus.length)}${stat("Compute (CU)", fmt(inventory.totalCu))}${stat("VRAM (GB)", fmt(inventory.totalVramGb))}
+      ${stat(inventory.spareGpus.count ? `GPUs installed (+${inventory.spareGpus.count} spare)` : "GPUs installed", inventory.gpus.length)}${stat("Compute (CU)", fmt(inventory.totalCu))}${stat("VRAM (GB)", fmt(inventory.totalVramGb))}
       ${stat("Vision MB (B/S/G)", tiers(d.vision))}${stat("Speech MB (B/S/G)", tiers(d.speech))}${stat("Text MB (B/S/G)", tiers(d.text))}</div>`;
   }
 
@@ -41,6 +41,15 @@
     const grid = resourceFactor.SEARCH_GRID[type];
     const slider = grid ? ` · ${grid.name} <b>${fmt(s.parameters[grid.name])}</b>` : "";
     return `Epochs <b>${s.epochs}</b> · Batch <b>${s.batchSize}</b> · Learning rate <b>${s.learningRate.toPrecision(2)}</b>${slider}`;
+  }
+
+  function architectureLine(result) {
+    const a = result.architecture;
+    const precision = formulas.PRECISION[result.precision];
+    const serving = `${fmt(result.serving.cu)} CU / ${fmt(result.serving.vramGb, 1)} GB VRAM`;
+    return `<p>Architecture depth <b>${a.depthBlocks} blocks</b> · Representation width <b>${fmt(a.widthDimension)} dimensions</b> → <b>${fmt(a.paramsB, 1)}B</b>
+      <span class="muted">(depth slider ≈ ${fmt(a.depthPercent)}%, width slider ≈ ${fmt(a.widthPercent)}%)</span><br>
+      Deployment <b>${escapeHtml(precision.label)}</b> · IP ×${precision.ip} · serving the model needs ${serving}</p>`;
   }
 
   function renderResult(request, result) {
@@ -53,7 +62,7 @@
       : `<p class="muted">Not calibrated (your last run was a different type) — absolute numbers may differ ~10–15% from the game.</p>`;
     const alts = result.alternatives.map((a) => `<li>${settingsLine(request.type, a.settings)} → IP ${fmt(a.projection.TotalIpGain)}, ${duration(a.projection.EstimatedSeconds)}</li>`).join("");
     $("result").hidden = false;
-    $("result").innerHTML = `${heading}<p>${settingsLine(request.type, result.settings)}</p>
+    $("result").innerHTML = `${heading}${architectureLine(result)}<p>${settingsLine(request.type, result.settings)}</p>
       <div class="grid">
         ${stat("IP gain", fmt(p.TotalIpGain))}${stat("Quality", fmt(p.QualityMultiplier, 3))}
         ${stat("Failure chance", pct(p.FailureChance), tone(p.FailureChance, 0.03, 0.1))}${stat("Overfit risk", pct(p.OverfitRisk), tone(p.OverfitRisk, 0.15, 0.3))}
@@ -72,7 +81,7 @@
   function runRecommendation() {
     const form = new FormData($("request"));
     inventory.cooling.quality = Number(form.get("cooling")) || 1;
-    const request = { type: form.get("type"), targetParamsB: Math.max(0.1, Number(form.get("size")) || 1), maxFailure: (Number(form.get("maxFailure")) || 5) / 100 };
+    const request = { type: form.get("type"), precision: form.get("precision"), targetParamsB: Math.max(0.1, Number(form.get("size")) || 1), maxFailure: (Number(form.get("maxFailure")) || 5) / 100 };
     const result = optimizer.recommend(inventory, request);
     renderResult(request, result);
     renderFindings(diagnosis.diagnose(inventory, request, result));

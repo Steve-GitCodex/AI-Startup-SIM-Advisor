@@ -12,7 +12,8 @@
 
   const ASSUMPTIONS = [
     "Research bonuses (optimizer efficiency/stability from unlocked research) are not applied; the game may show slightly better numbers.",
-    "Architecture choice and Depth/Width sliders are left at neutral (no time/VRAM/IP multiplier).",
+    "The architecture preset (e.g. PAPER_ALEXNET) bonus is only included through calibration to your last run of the same type.",
+    "Depth/Width are picked to hit your target size; the game's size readout may differ by ~1%.",
     "Per-run stat steps are ignored (treated as neutral).",
   ];
 
@@ -158,6 +159,17 @@
     return p;
   }
 
-  ns.formulas = { project, projectRaw, bestLearningRate, averagePotency, foundationIp, DOMAIN_TYPES, ASSUMPTIONS, CONFIG };
+  const PRECISION = {
+    FourBit: { label: "4-bit / Low VRAM", ip: 0.7, servingVram: 1 },
+    EightBit: { label: "8-bit / Balanced", ip: 0.88, servingVram: 2 },
+    Float16: { label: "FP16 / High fidelity", ip: 1, servingVram: 4 },
+  };
+
+  function deploymentResources(modelParamsB, precision) {
+    const ratio = clamp(modelParamsB, 0.03, 2000) / 70;
+    return { cu: Math.pow(ratio, 0.9) * 75, vramGb: Math.max(0.4, ratio * 48 * PRECISION[precision].servingVram) };
+  }
+
+  ns.formulas = { project, projectRaw, bestLearningRate, averagePotency, foundationIp, deploymentResources, clamp, clamp01, PRECISION, DOMAIN_TYPES, ASSUMPTIONS, CONFIG };
   if (typeof module !== "undefined") module.exports = ns.formulas;
 })(globalThis);

@@ -36,3 +36,13 @@ test("every finding has a readable message", async () => {
     }
   }
 });
+
+test("spare GPUs not installed in a rack are called out", async () => {
+  const inv = { ...(await loadInventory()), spareGpus: { count: 19, cu: 1445, vramGb: 392 } };
+  const request = { type: "LLM", targetParamsB: 8.2 };
+  const findings = diagnosis.diagnose(inv, request, optimizer.recommend(inv, request));
+  const spare = findings.find((f) => f.kind === "spare-gpus");
+  assert.ok(spare, "expected a spare-gpus finding");
+  assert.match(spare.message, /19 GPUs/);
+  assert.match(spare.message, /392 GB/);
+});

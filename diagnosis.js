@@ -70,7 +70,7 @@
       const gain = optimizer.evaluate(inventory, request, { ...result.settings, data: refined }).TotalIpGain / p.TotalIpGain - 1;
       out.push({
         kind: "quality", severity: "improve", amount: gain,
-        message: `${fmt(data.bronzeMb / total * 100)}% of your ${label} data is still Bronze. Refining ${fmt(data.bronzeMb, 1)} MB Bronze → Silver would raise IP by ~${pct(gain)}.`,
+        message: `${fmt(data.bronzeMb / total * 100)}% of your ${label} data is still Bronze. Refining ${fmt(data.bronzeMb, 1)} MB Bronze to Silver would raise IP by ~${pct(gain)}.`,
       });
     }
     return out;
@@ -96,7 +96,20 @@
     };
   }
 
+  function spareGpuFinding(inventory) {
+    const spare = inventory.spareGpus;
+    if (!spare || spare.count === 0) return null;
+    return {
+      kind: "spare-gpus", severity: "improve", amount: spare.cu,
+      message: `You own ${spare.count} GPUs (${fmt(spare.cu)} CU, ${fmt(spare.vramGb)} GB VRAM) that aren't installed in a rack, so training can't use them. Mount them in rack carriers to add that capacity.`,
+    };
+  }
+
   function diagnose(inventory, request, result) {
+    return [spareGpuFinding(inventory), ...bottlenecks(inventory, request, result)].filter(Boolean);
+  }
+
+  function bottlenecks(inventory, request, result) {
     const data = dataFindings(inventory, request, result);
     if (data.some((f) => f.severity === "blocker")) return data;
     const vram = vramFinding(inventory, request);

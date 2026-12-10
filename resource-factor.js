@@ -1,8 +1,7 @@
 (function (root) {
   const ns = (root.AISS = root.AISS || {});
 
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const clamp01 = (v) => clamp(v, 0, 1);
+  const { clamp, clamp01 } = root.AISS.formulas || require("./game-formulas.js");
   const inverseLerp = (a, b, v) => (a === b ? 0 : clamp01((v - a) / (b - a)));
   const param = (p, key, fallback) => (p && Number.isFinite(p[key]) ? p[key] : fallback);
 

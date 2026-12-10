@@ -36,3 +36,15 @@ test("rejects unsupported types", async () => {
   const inv = await loadInventory();
   assert.throws(() => optimizer.recommend(inv, { type: "EdgeAI", targetParamsB: 1 }), /unsupported type/);
 });
+
+test("deployment precision scales IP only, and the result carries the depth/width to set", async () => {
+  const inv = await loadInventory();
+  const fp16 = optimizer.recommend(inv, { type: "Vision", targetParamsB: 12, precision: "Float16" });
+  const fourBit = optimizer.recommend(inv, { type: "Vision", targetParamsB: 12, precision: "FourBit" });
+  assert.deepStrictEqual(fourBit.settings, fp16.settings);
+  assert.ok(Math.abs(fourBit.projection.TotalIpGain / fp16.projection.TotalIpGain - 0.7) < 1e-9);
+  assert.strictEqual(fourBit.projection.RequiredVramGb, fp16.projection.RequiredVramGb);
+  assert.ok(Math.abs(fp16.architecture.paramsB - 12) <= 0.6);
+  assert.ok(fp16.architecture.depthBlocks >= 8 && fp16.architecture.widthDimension >= 512);
+  assert.ok(fp16.serving.vramGb > fourBit.serving.vramGb);
+});

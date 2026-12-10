@@ -48,7 +48,8 @@ test("calibration reproduces the game's projection for the last run within 5%", 
     totalVramGb: game.RequiredVramGb / game.VramPressure, resourceFactor: rf.resourceFactor("LLM", inv.lastRun.parameters),
     optimizerEfficiency: cal.optimizerEfficiency, optimizerStability: cal.optimizerStability, domainType: formulas.DOMAIN_TYPES.LLM,
   };
-  const got = calibration.apply(formulas.projectRaw(input), cal, "LLM", input.totalVramGb);
+  const calibrated = calibration.apply(formulas.projectRaw(input), cal, "LLM", input.totalVramGb);
+  const got = { ...calibrated, TotalIpGain: calibrated.TotalIpGain * formulas.PRECISION[inv.lastRun.precision].ip };
   for (const f of ["InstabilityRisk", "OverfitRisk", "ConvergenceSpeed", "FailureChance", "QualityMultiplier", "TotalIpGain", "RequiredVramGb", "EstimatedSeconds"]) {
     relClose(got[f], game[f], 0.05, f);
   }

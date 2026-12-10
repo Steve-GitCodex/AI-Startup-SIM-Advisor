@@ -6,6 +6,7 @@
   const SAVE_KEY_PHRASE = "AIStartupSimulator::Persistence::SaveKey::v1";
   const AUTH_KEY_PHRASE = "AIStartupSimulator::Persistence::AuthKey::v1";
   const DOMAIN_BY_PREFIX = { vision: "vision", audio: "speech", text: "text" };
+  const PRECISION_BY_MODE = ["FourBit", "EightBit", "Float16"];
   const TIER_BY_STAGE = ["bronzeMb", "silverMb", "goldMb"];
 
   class SaveError extends Error {
@@ -41,10 +42,11 @@
   function extractGpus(save) {
     const loose = (save.HardwareLayout && save.HardwareLayout.LooseGpus) || [];
     return loose
-      .map((g) => g.BoardState || {})
-      .filter((b) => b.GpuPrefabId)
-      .map((b) => ({ name: b.DisplayName, cu: b.ComputeUnits || 0, vramGb: b.VramGb || 0 }));
+      .filter((g) => g.BoardState && g.BoardState.GpuPrefabId)
+      .map((g) => ({ name: g.BoardState.DisplayName, cu: g.BoardState.ComputeUnits || 0, vramGb: g.BoardState.VramGb || 0, installed: Boolean(g.CarrierBoardSlotPath) }));
   }
+
+  const sum = (gpus, field) => gpus.reduce((s, g) => s + g[field], 0);
 
   function extractDatasets(save) {
     const datasets = {};
@@ -62,16 +64,19 @@
     const names = lab.ParameterNames || [];
     const values = lab.ParameterValues || [];
     const parameters = Object.fromEntries(names.map((n, i) => [n, values[i]]));
-    return { type: lab.Type, scale: lab.Scale, depth: lab.Depth, width: lab.Width, parameters, projection: lab.Projection || null };
+    return { type: lab.Type, precision: PRECISION_BY_MODE[lab.Quantization] || "FourBit", scale: lab.Scale, depth: lab.Depth, width: lab.Width, parameters, projection: lab.Projection || null };
   }
 
   function extractInventory(save) {
-    const gpus = extractGpus(save);
+    const all = extractGpus(save);
+    const gpus = all.filter((g) => g.installed);
+    const spares = all.filter((g) => !g.installed);
     return {
       gpus,
-      totalCu: gpus.reduce((s, g) => s + g.cu, 0),
-      totalVramGb: gpus.reduce((s, g) => s + g.vramGb, 0),
+      totalCu: sum(gpus, "cu"),
+      totalVramGb: sum(gpus, "vramGb"),
       maxSingleVramGb: gpus.reduce((m, g) => Math.max(m, g.vramGb), 0),
+      spareGpus: { count: spares.length, cu: sum(spares, "cu"), vramGb: sum(spares, "vramGb") },
       datasets: extractDatasets(save),
       research: save.UnlockedResearchIds || [],
       cooling: { quality: 1, stabilityBonus: 0 },

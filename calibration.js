@@ -30,6 +30,7 @@
     const tuned = formulas.projectRaw({ ...input, optimizerEfficiency, optimizerStability });
     const ratios = {};
     for (const f of SCALED_FIELDS) ratios[f] = finite(tuned[f]) && finite(game[f]) ? game[f] / tuned[f] : 1;
+    ratios.TotalIpGain /= (formulas.PRECISION[lastRun.precision] || formulas.PRECISION.Float16).ip;
     return { type: lastRun.type, optimizerEfficiency, optimizerStability, ratios, source: "last-run" };
   }
 

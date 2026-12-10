@@ -1,8 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const saveReader = require("../save-reader.js");
-const { fixtureBytes: fixture } = require("./helpers.js");
-const near = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
+const { fixtureBytes: fixture, near } = require("./helpers.js");
 
 test("decrypts fixture", async () => {
   const save = await saveReader.decryptSave(fixture());
@@ -39,4 +38,24 @@ test("extracts inventory", async () => {
   assert.strictEqual(inv.lastRun.type, "LLM");
   assert.strictEqual(inv.lastRun.parameters["Context Length"], 128000);
   assert.ok(inv.lastRun.projection.TotalIpGain > 0);
+});
+
+test("counts only GPUs installed in racks; spares are reported separately", () => {
+  const board = (cu, vram) => ({ GpuPrefabId: "gpu", DisplayName: "g", ComputeUnits: cu, VramGb: vram });
+  const save = { HardwareLayout: { LooseGpus: [
+    { CarrierBoardSlotPath: "Rack/Bay_01/SLOT", BoardState: board(120, 20) },
+    { CarrierBoardSlotPath: "", WorkbenchSlotPath: "Workbench_1", BoardState: board(200, 32) },
+    { CarrierBoardSlotPath: "", BoardState: board(10, 8) },
+  ] } };
+  const inv = saveReader.extractInventory(save);
+  assert.strictEqual(inv.gpus.length, 1);
+  assert.strictEqual(inv.totalCu, 120);
+  assert.strictEqual(inv.totalVramGb, 20);
+  assert.strictEqual(inv.maxSingleVramGb, 20);
+  assert.deepStrictEqual(inv.spareGpus, { count: 2, cu: 210, vramGb: 40 });
+});
+
+test("reads the lab's deployment precision", () => {
+  assert.strictEqual(saveReader.extractInventory({ AiLab: { Quantization: 1 } }).lastRun.precision, "EightBit");
+  assert.strictEqual(saveReader.extractInventory({}).lastRun.precision, "FourBit");
 });
