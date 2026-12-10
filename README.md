@@ -18,7 +18,9 @@ Logic files (`game-formulas.js`, `optimizer.js`, `diagnosis.js`, …) have no UI
 - **Ctrl+Shift+O** see-through: solid → 95% → 85%
 - **Ctrl+Shift+C** click-through on/off (clicks pass to the game)
 
-A small round **AI** bubble floats on screen: click it to open/close the advisor, drag it anywhere, right-click it for "Start with Windows" and "Quit". When started with Windows it stays invisible until the game launches.
+A small round **AI** bubble floats on screen: click it to open/close the advisor, drag it anywhere, right-click it for "Settings…", "Start with Windows" and "Quit". When started with Windows it stays invisible until the game launches.
+
+**Settings…** (bubble right-click, or the Overlay menu) controls: start with Windows, what happens when the game starts (bubble / bubble + advisor / nothing) and closes (hide / keep), bubble size, advisor see-through level, and the hint bar. Changes apply immediately and are saved in `%APPDATA%\aiss-advisor-overlay\settings.json`.
 
 The overlay notices when the game starts or quits: it pops up when you launch the game and hides when you close it. A hint bar at the bottom shows the two main shortcuts and whether the game is running.
 

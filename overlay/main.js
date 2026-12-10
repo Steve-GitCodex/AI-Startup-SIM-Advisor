@@ -5,19 +5,21 @@ const path = require("node:path");
 const http = require("node:http");
 const { watchGame } = require("./game-watch.js");
 const { createBubble } = require("./bubble.js");
+const { createSettings, CHOICES } = require("./settings-store.js");
+const { registerSettingsWindow } = require("./settings-window.js");
 
 const ADVISOR_URL = "http://localhost:47615/?overlay=1";
 const SERVER_SCRIPT = path.join(__dirname, "..", "advisor-server.ps1");
 const BACKGROUND_FLAG = "--background";
 const ICON = path.join(__dirname, "icon.ico");
-const OPACITY_STEPS = [1, 0.95, 0.85];
 const SHORTCUTS = { toggle: "Control+Shift+A", opacity: "Control+Shift+O", clickThrough: "Control+Shift+C" };
 const dataFile = (name) => path.join(app.getPath("userData"), name);
 const startedInBackground = process.argv.includes(BACKGROUND_FLAG);
 
 let panel = null;
 let bubble = null;
-let opacityIndex = 0;
+let settings = null;
+let openSettings = null;
 let clickThrough = false;
 let gameRunning = false;
 let quitting = false;
@@ -76,8 +78,8 @@ function setClickThrough(on) {
 const ACTIONS = {
   toggle: togglePanel,
   opacity: () => {
-    opacityIndex = (opacityIndex + 1) % OPACITY_STEPS.length;
-    panel.setOpacity(OPACITY_STEPS[opacityIndex]);
+    const steps = CHOICES.opacity;
+    applySettings({ opacity: steps[(steps.indexOf(settings.get().opacity) + 1) % steps.length] });
   },
   clickThrough: () => setClickThrough(!clickThrough),
 };
@@ -92,6 +94,7 @@ function bubbleMenu() {
   return [
     { label: panel.isVisible() ? "Hide advisor" : "Open advisor", click: togglePanel },
     { label: "Start with Windows (waits for the game)", type: "checkbox", checked: startsWithWindows(), click: (item) => setStartWithWindows(item.checked) },
+    { label: "Settings…", click: () => openSettings() },
     { type: "separator" },
     { label: "Quit", click: () => app.quit() },
   ];
@@ -105,6 +108,7 @@ function panelMenu() {
       item("Hide / show (works in game)", "toggle"),
       item("See-through: solid → 95% → 85%", "opacity"),
       item("Click-through on/off", "clickThrough"),
+      { label: "Settings…", click: () => openSettings() },
       { type: "separator" },
       { label: "Reload", role: "reload" },
       { label: "Quit", click: () => app.quit() },
@@ -117,25 +121,32 @@ const HINT_CSS = `#overlay-hint { position: fixed; left: 0; right: 0; bottom: 0;
   #overlay-hint b { color: #e6e9ef; font-weight: 600; } body { padding-bottom: 28px; }`;
 
 function showHint() {
+  if (!settings.get().showHint) {
+    panel.webContents.executeJavaScript(`document.getElementById("overlay-hint")?.remove(); document.body.style.paddingBottom = "0"`).catch(() => {});
+    return;
+  }
   const game = gameRunning ? "<span style=\"color:#4ade80\">● game running</span>" : "<span>○ game not running</span>";
   const html = `<span>Bubble or <b>Ctrl+Shift+A</b> hide · <b>Ctrl+Shift+C</b> click-through</span>${game}`;
   panel.webContents.executeJavaScript(`(() => { let el = document.getElementById("overlay-hint");
     if (!el) { el = document.createElement("div"); el.id = "overlay-hint"; document.body.appendChild(el); }
-    el.innerHTML = ${JSON.stringify(html)}; })()`).catch(() => {});
+    el.innerHTML = ${JSON.stringify(html)}; document.body.style.paddingBottom = ""; })()`).catch(() => {});
 }
 
 function onGameChange(running, first) {
   gameRunning = running;
   showHint();
-  if (running) bubble.show();
-  else if (!first || startedInBackground) { hidePanel(); bubble.hide(); }
+  const { onGameStart, onGameExit } = settings.get();
+  if (running) {
+    if (onGameStart !== "nothing") bubble.show();
+    if (onGameStart === "advisor" && !first) showPanel();
+  } else if (onGameExit === "hide" && (!first || startedInBackground)) { hidePanel(); bubble.hide(); }
 }
 
 function createPanel() {
   panel = new BrowserWindow({
     ...(savedBounds() || defaultBounds()),
     minWidth: 340, minHeight: 260, title: "Training Advisor", backgroundColor: "#0f1115",
-    alwaysOnTop: true, show: false, opacity: OPACITY_STEPS[opacityIndex], icon: ICON,
+    alwaysOnTop: true, show: false, opacity: settings.get().opacity, icon: ICON,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   panel.setMenu(panelMenu());
@@ -158,10 +169,26 @@ function enableAutostartOnce() {
   fs.writeFileSync(marker, new Date().toISOString());
 }
 
+function currentSettings() {
+  return { ...settings.get(), startWithWindows: startsWithWindows() };
+}
+
+function applySettings(patch) {
+  const { startWithWindows, ...rest } = patch;
+  if (typeof startWithWindows === "boolean") setStartWithWindows(startWithWindows);
+  const next = settings.update(rest);
+  panel.setOpacity(next.opacity);
+  bubble.resize(next.bubbleSize);
+  showHint();
+  return currentSettings();
+}
+
 async function start() {
+  settings = createSettings(dataFile("settings.json"));
+  openSettings = registerSettingsWindow({ icon: ICON, getValues: currentSettings, applyPatch: applySettings });
   enableAutostartOnce();
   await ensureServer();
-  bubble = createBubble({ positionFile: dataFile("bubble.json"), onToggle: togglePanel, menuItems: bubbleMenu });
+  bubble = createBubble({ positionFile: dataFile("bubble.json"), onToggle: togglePanel, menuItems: bubbleMenu, size: settings.get().bubbleSize });
   await createPanel();
   for (const [name, key] of Object.entries(SHORTCUTS)) globalShortcut.register(key, ACTIONS[name]);
   if (!startedInBackground) { bubble.show(); showPanel(); }

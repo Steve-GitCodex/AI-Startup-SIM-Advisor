@@ -2,21 +2,26 @@ const { BrowserWindow, Menu, ipcMain, screen } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const SIZE = 48;
-
-function createBubble({ positionFile, onToggle, menuItems }) {
+function createBubble({ positionFile, onToggle, menuItems, size = 48 }) {
+  let SIZE = size;
   const saved = readPosition(positionFile);
   const area = screen.getPrimaryDisplay().workArea;
   const bubble = new BrowserWindow({
     width: SIZE, height: SIZE, x: saved ? saved.x : area.x + area.width - SIZE - 24, y: saved ? saved.y : area.y + Math.round(area.height * 0.35),
-    minWidth: SIZE, minHeight: SIZE, maxWidth: SIZE, maxHeight: SIZE, thickFrame: false,
-    frame: false, transparent: true, resizable: false, skipTaskbar: true, show: false, focusable: false, hasShadow: false,
+    thickFrame: false, frame: false, transparent: true, resizable: false, skipTaskbar: true, show: false, focusable: false, hasShadow: false,
     alwaysOnTop: true, title: "Training Advisor bubble",
     webPreferences: { preload: path.join(__dirname, "bubble-preload.js"), contextIsolation: true, sandbox: true },
   });
   bubble.setAlwaysOnTop(true, "screen-saver");
   bubble.loadFile(path.join(__dirname, "bubble.html"));
-  bubble.once("ready-to-show", () => bubble.setContentSize(SIZE, SIZE));
+  const lockSize = () => {
+    bubble.setMinimumSize(SIZE, SIZE);
+    bubble.setMaximumSize(SIZE, SIZE);
+    const [x, y] = bubble.getPosition();
+    bubble.setBounds({ x, y, width: SIZE, height: SIZE });
+  };
+  lockSize();
+  bubble.once("ready-to-show", lockSize);
 
   ipcMain.on("bubble:toggle", onToggle);
   let grab = null;
@@ -37,6 +42,7 @@ function createBubble({ positionFile, onToggle, menuItems }) {
     show: () => { bubble.showInactive(); bubble.setAlwaysOnTop(true, "screen-saver", 1); bubble.moveTop(); },
     hide: () => bubble.hide(),
     raise: () => { bubble.setAlwaysOnTop(true, "screen-saver", 1); bubble.moveTop(); },
+    resize: (next) => { SIZE = next; lockSize(); },
     setPanelOpen: (open) => bubble.webContents.send("panel:state", open),
   };
 }
