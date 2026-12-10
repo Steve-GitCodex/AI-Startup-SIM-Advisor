@@ -36,8 +36,18 @@ test("result explains deployment precision and marks which options fit", async (
   const inv = await loadInventory();
   const result = optimizer.recommend({ ...inv, totalVramGb: 80 }, { type: "LLM", targetParamsB: 30, precision: "Auto" });
   const html = panels.precisionHtml(result, { ...inv, totalVramGb: 80 });
-  assert.match(html, /needs \d+ GB more/);
-  assert.match(html, /Picked <b>8-bit \/ Balanced<\/b>/);
+  assert.match(html, /needs [\d.]+ GB more/);
+  assert.match(html, /Picked <b>/);
+});
+test("auto precision keeps enough VRAM free to train again while the model serves", async () => {
+  const inv = { ...(await loadInventory()), totalVramGb: 80 };
+  const result = optimizer.recommend(inv, { type: "LLM", targetParamsB: 7, precision: "Auto" });
+  const chosen = result.precisionOptions.find((o) => o.precision === result.precision);
+  const higher = result.precisionOptions.slice(0, result.precisionOptions.indexOf(chosen));
+  assert.ok(chosen.keepsTraining || !result.precisionOptions.some((o) => o.keepsTraining));
+  assert.ok(higher.every((o) => !o.keepsTraining));
+  const forced = optimizer.recommend(inv, { type: "LLM", targetParamsB: 7, precision: "Float16" });
+  assert.strictEqual(forced.precision, "Float16");
 });
 test("data tab shows the quality mix for the chosen model and every kind of data", async () => {
   const inv = await loadInventory();

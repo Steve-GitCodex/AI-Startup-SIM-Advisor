@@ -105,8 +105,17 @@
     };
   }
 
+  function miningFinding(inventory) {
+    const m = inventory.mining;
+    if (!m || !m.active || m.yieldsToTraining) return null;
+    return {
+      kind: "mining", severity: "improve", amount: 0,
+      message: "Mining is running and holding on to its compute. The game only gives training the CU that mining and services leave free, so the real training time can be much longer than shown here. Pause mining (or let it yield compute) while you train.",
+    };
+  }
+
   function diagnose(inventory, request, result) {
-    return [spareGpuFinding(inventory), ...bottlenecks(inventory, request, result)].filter(Boolean);
+    return [miningFinding(inventory), spareGpuFinding(inventory), ...bottlenecks(inventory, request, result)].filter(Boolean);
   }
 
   function bottlenecks(inventory, request, result) {

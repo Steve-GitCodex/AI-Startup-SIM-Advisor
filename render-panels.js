@@ -77,16 +77,17 @@
   function precisionHtml(result, inventory) {
     const rows = result.precisionOptions.map((o) => {
       const p = formulas.PRECISION[o.precision];
-      const fit = o.fits ? `<span class="good">fits</span>` : `<span class="bad">needs ${fmt(o.vramGb - inventory.totalVramGb)} GB more</span>`;
-      return `<tr${o.precision === result.precision ? " class=\"chosen\"" : ""}><td>${escapeHtml(p.label)}</td><td>+${fmt(o.ipGain)} IP</td><td>${fmt(o.vramGb, 1)} GB</td><td>${fmt(o.cu)} CU</td><td>${fit}</td></tr>`;
+      const left = !o.fits ? `<span class="bad">needs ${fmt(-o.leftGb, 1)} GB more</span>`
+        : `<span class="${o.keepsTraining ? "good" : "warn"}">${fmt(o.leftGb, 1)} GB${o.keepsTraining ? "" : " – too little to train again"}</span>`;
+      return `<tr${o.precision === result.precision ? " class=\"chosen\"" : ""}><td>${escapeHtml(p.label)}</td><td>+${fmt(o.ipGain)} IP</td><td>${fmt(o.vramGb, 1)} GB</td><td>${fmt(o.cu)} CU</td><td>${left}</td></tr>`;
     }).join("");
     const why = result.precisionAuto
-      ? `Picked <b>${escapeHtml(formulas.PRECISION[result.precision].label)}</b>: the highest-IP option whose running cost fits your ${fmt(inventory.totalVramGb)} GB of free VRAM.`
+      ? `Picked <b>${escapeHtml(formulas.PRECISION[result.precision].label)}</b>: the highest-IP option that still leaves ${fmt(result.projection.RequiredVramGb, 1)} GB free, so you can keep training a model this size while this one serves customers. If you won't put it in a service, pick FP16 for the most IP.`
       : `You chose <b>${escapeHtml(formulas.PRECISION[result.precision].label)}</b>. Pick “Auto” to let the advisor choose.`;
     return `<div class="panel-box"><p class="small">Precision is how much detail the finished model keeps when it runs in your services. Lower precision (4-bit) compresses it,
       so it needs far less VRAM to serve customers, but the game pays out less IP for the training run. It does <b>not</b> change training VRAM, time or risk.</p>
       <p>${why}</p>
-      <table class="data"><thead><tr><th>Precision</th><th>IP from this run</th><th>VRAM to run it</th><th>CU to run it</th><th>Your free VRAM</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      <table class="data"><thead><tr><th>Precision</th><th>IP from this run</th><th>VRAM to run it</th><th>CU to run it</th><th>VRAM left while it serves</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function hardwareHtml(inventory) {

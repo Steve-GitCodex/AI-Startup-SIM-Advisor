@@ -14,11 +14,34 @@
   const DEFAULT_MAX_FAILURE = 0.05;
   const PRECISION_ORDER = ["Float16", "EightBit", "FourBit"];
 
-  function precisionOptions(inventory, request, baseIpGain) {
+  function precisionOptions(inventory, request, baseIpGain, trainingVramGb) {
     return PRECISION_ORDER.map((precision) => {
       const serving = formulas.deploymentResources(request.targetParamsB, precision);
-      return { precision, ...serving, ipGain: baseIpGain * formulas.PRECISION[precision].ip, fits: serving.vramGb <= inventory.totalVramGb };
+      const leftGb = inventory.totalVramGb - serving.vramGb;
+      return { precision, ...serving, ipGain: baseIpGain * formulas.PRECISION[precision].ip, leftGb, fits: leftGb >= 0, keepsTraining: leftGb >= trainingVramGb };
     });
+  }
+
+  function bestPrecision(options) {
+    return (options.find((o) => o.keepsTraining) || options.find((o) => o.fits) || options[options.length - 1]).precision;
+  }
+
+  function withPrecision(projection, from, to) {
+    const r = formulas.PRECISION[to].ip / formulas.PRECISION[from].ip;
+    return { ...projection, BaseIpGain: projection.BaseIpGain * r, TotalIpGain: projection.TotalIpGain * r };
+  }
+
+  function finish(result, inventory, request, rawRequest) {
+    const base = result.projection.TotalIpGain / formulas.PRECISION[request.precision].ip;
+    const options = precisionOptions(inventory, request, base, result.projection.RequiredVramGb);
+    const precision = formulas.PRECISION[rawRequest.precision] ? request.precision : bestPrecision(options);
+    const swap = (c) => ({ ...c, projection: withPrecision(c.projection, request.precision, precision) });
+    return {
+      ...result, precision, precisionOptions: options,
+      projection: withPrecision(result.projection, request.precision, precision),
+      alternatives: result.alternatives.map(swap),
+      serving: formulas.deploymentResources(request.targetParamsB, precision),
+    };
   }
 
   function precisionOf(request, inventory) {
@@ -93,12 +116,10 @@
     };
     if (ok.length === 0 || locked) {
       const fallback = evaluated.reduce((a, b) => (b.projection.FailureChance + b.projection.VramPressure < a.projection.FailureChance + a.projection.VramPressure ? b : a));
-      const servingOptions = precisionOptions(inventory, request, fallback.projection.TotalIpGain / formulas.PRECISION[request.precision].ip);
-      return { feasible: false, settings: fallback.settings, projection: fallback.projection, architectureChoice: fallback.settings.architecture, alternatives: [], precisionOptions: servingOptions, ...design };
+      return finish({ feasible: false, settings: fallback.settings, projection: fallback.projection, architectureChoice: fallback.settings.architecture, alternatives: [], ...design }, inventory, request, rawRequest);
     }
     ok.sort((a, b) => better(b, a));
-    const servingOptions = precisionOptions(inventory, request, ok[0].projection.TotalIpGain / formulas.PRECISION[request.precision].ip);
-    return { feasible: true, settings: ok[0].settings, projection: ok[0].projection, architectureChoice: ok[0].settings.architecture, alternatives: ok.slice(1, 4), precisionOptions: servingOptions, ...design };
+    return finish({ feasible: true, settings: ok[0].settings, projection: ok[0].projection, architectureChoice: ok[0].settings.architecture, alternatives: ok.slice(1, 4), ...design }, inventory, request, rawRequest);
   }
 
   ns.optimizer = { recommend, evaluate, score, dataFor };
