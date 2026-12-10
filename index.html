@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Training Advisor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header class="bar">
+      <div>
+        <h1>Training Advisor</h1>
+        <p id="save-status" class="muted">Loading save…</p>
+      </div>
+      <label class="button secondary">Change save…<input id="save-picker" type="file" accept=".dat" hidden></label>
+    </header>
+
+    <section id="inventory" class="card" hidden></section>
+
+    <form id="request" class="card" hidden>
+      <label>Model type
+        <select name="type">
+          <option value="LLM">LLM</option>
+          <option value="Vision">Vision</option>
+          <option value="Speech">Speech</option>
+        </select>
+      </label>
+      <label>Target size (B)<input name="size" type="number" min="0.1" step="0.1" value="30"></label>
+      <label>Max failure (%)<input name="maxFailure" type="number" min="0.5" max="50" step="0.5" value="5"></label>
+      <label>Cooling quality<input name="cooling" type="number" min="0.5" max="3" step="0.1" value="1"></label>
+      <button type="submit" class="button">Recommend</button>
+    </form>
+
+    <section id="result" class="card" hidden></section>
+    <section id="findings" class="card" hidden></section>
+    <details id="assumptions" class="card muted" hidden><summary>Assumptions</summary><ul></ul></details>
+  </main>
+
+  <script src="save-data.js" onerror="void 0"></script>
+  <script src="save-reader.js"></script>
+  <script src="game-formulas.js"></script>
+  <script src="resource-factor.js"></script>
+  <script src="calibration.js"></script>
+  <script src="optimizer.js"></script>
+  <script src="diagnosis.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
