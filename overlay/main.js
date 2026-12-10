@@ -124,7 +124,7 @@ function showHint() {
     return;
   }
   const game = gameRunning ? "<span style=\"color:#4ade80\">● game running</span>" : "<span>○ game not running</span>";
-  const html = `<span>Bubble or <b>Ctrl+Shift+A</b> hide · <b>Ctrl+Shift+C</b> click-through</span>${game}`;
+  const html = `<span><b>Esc</b>, bubble or <b>Ctrl+Shift+A</b> hide · <b>Ctrl+Shift+C</b> click-through</span>${game}`;
   panel.webContents.executeJavaScript(`(() => { let el = document.getElementById("overlay-hint");
     if (!el) { el = document.createElement("div"); el.id = "overlay-hint"; document.body.appendChild(el); }
     el.innerHTML = ${JSON.stringify(html)}; document.body.style.paddingBottom = ""; })()`).catch(() => {});
@@ -148,6 +148,9 @@ function createPanel() {
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   panel.setMenu(panelMenu());
+  panel.webContents.on("before-input-event", (e, input) => {
+    if (input.type === "keyDown" && input.key === "Escape") { e.preventDefault(); hidePanel(); }
+  });
   panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   panel.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("http://localhost:47615/")) e.preventDefault(); });
   panel.webContents.on("did-finish-load", () => { panel.webContents.insertCSS(HINT_CSS); showHint(); });

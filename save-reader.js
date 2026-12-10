@@ -87,7 +87,6 @@
       research: save.UnlockedResearchIds || [],
       cooling: { quality: 1, stabilityBonus: 0 },
       lastRun: extractLastRun(save),
-      mining: { active: save.MiningAllocatedComputeUnits !== 0 && save.MiningAllocatedComputeUnits != null, yieldsToTraining: Boolean(save.MiningYieldsCompute) },
     };
   }
 

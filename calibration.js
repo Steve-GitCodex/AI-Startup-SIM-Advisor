@@ -10,11 +10,18 @@
   const NEUTRAL = { type: null, optimizerEfficiency: 1, optimizerStability: 1, ratios: {}, source: "none" };
   const finite = (v) => Number.isFinite(v) && v > 0;
 
+  function gpusUsed(allocatedCu, inventory) {
+    const gpus = inventory.gpus || [];
+    const cuPerGpu = gpus.length ? inventory.installed.cu / gpus.length : allocatedCu;
+    return Math.max(1, Math.min(gpus.length || 1, Math.round(allocatedCu / Math.max(0.001, cuPerGpu))));
+  }
+
   function lastRunInput(lastRun, inventory) {
     const p = lastRun.projection;
     return {
       bronzeMb: p.BronzeMb, silverMb: p.SilverMb, goldMb: p.GoldMb, epochs: p.Epochs, batchSize: p.BatchSize,
       learningRate: p.LearningRateFactor, modelParamsB: p.ModelSizeB, allocatedCu: p.AllocatedCu,
+      gpuCount: gpusUsed(p.AllocatedCu, inventory), interconnectEfficiency: formulas.INTERCONNECT,
       totalVramGb: p.VramPressure > 0 ? p.RequiredVramGb / p.VramPressure : inventory.totalVramGb,
       resourceFactor: rf.resourceFactor(lastRun.type, lastRun.parameters),
       domainType: (modelTypes.TYPES[lastRun.type] || modelTypes.TYPES.LLM).trainingDomain,
@@ -54,6 +61,6 @@
     return out;
   }
 
-  ns.calibration = { fromLastRun, apply, NEUTRAL };
+  ns.calibration = { fromLastRun, apply, gpusUsed, NEUTRAL };
   if (typeof module !== "undefined") module.exports = ns.calibration;
 })(globalThis);

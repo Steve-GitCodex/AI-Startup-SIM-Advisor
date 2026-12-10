@@ -15,6 +15,9 @@ function registerSettingsWindow({ icon, getValues, applyPatch }) {
     });
     win.setMenu(null);
     win.setAlwaysOnTop(true, "screen-saver", 2);
+    win.webContents.on("before-input-event", (e, input) => {
+      if (input.type === "keyDown" && input.key === "Escape") { e.preventDefault(); win.close(); }
+    });
     win.loadFile(path.join(__dirname, "settings.html"));
   };
 }

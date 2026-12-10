@@ -45,6 +45,7 @@ test("calibration reproduces the game's projection for the last run within 5%", 
   const input = {
     bronzeMb: game.BronzeMb, silverMb: game.SilverMb, goldMb: game.GoldMb, epochs: game.Epochs, batchSize: game.BatchSize,
     learningRate: game.LearningRateFactor, modelParamsB: game.ModelSizeB, allocatedCu: game.AllocatedCu,
+    gpuCount: calibration.gpusUsed(game.AllocatedCu, inv), interconnectEfficiency: formulas.INTERCONNECT,
     totalVramGb: game.RequiredVramGb / game.VramPressure, resourceFactor: rf.resourceFactor("LLM", inv.lastRun.parameters),
     optimizerEfficiency: cal.optimizerEfficiency, optimizerStability: cal.optimizerStability, domainType: formulas.DOMAIN_TYPES.LLM,
   };

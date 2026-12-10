@@ -18,8 +18,10 @@
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const pad = (n) => String(n).padStart(2, "0");
 
+  const GAME_SECONDS_PER_SECOND = 120;
+
   function gameClock(seconds) {
-    const s = Math.round(seconds);
+    const s = Math.round(seconds * GAME_SECONDS_PER_SECOND);
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
     return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;

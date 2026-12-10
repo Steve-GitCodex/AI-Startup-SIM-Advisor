@@ -6,9 +6,9 @@ const optimizer = require("../optimizer.js");
 const { loadInventory } = require("./helpers.js");
 
 test("time reads like the game's clock", () => {
-  assert.strictEqual(render.gameClock(2490), "41:30");
-  assert.strictEqual(render.gameClock(59.6), "1:00");
-  assert.strictEqual(render.gameClock(3725), "1:02:05");
+  assert.strictEqual(render.gameClock(672.12), "22:24:14");
+  assert.strictEqual(render.gameClock(20), "40:00");
+  assert.strictEqual(render.gameClock(0.5), "1:00");
 });
 
 test("settings are listed in the AI Lab's order with the game's units and no slider percentages", async () => {

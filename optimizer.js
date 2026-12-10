@@ -10,7 +10,6 @@
 
   const EPOCHS = [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100];
   const BATCHES = [8, 16, 32, 64, 128, 256, 512, 1024];
-  const INTERCONNECT = 0.9;
   const DEFAULT_MAX_FAILURE = 0.05;
   const PRECISION_ORDER = ["Float16", "EightBit", "FourBit"];
 
@@ -70,7 +69,7 @@
     const input = {
       ...data, epochs: settings.epochs, batchSize: settings.batchSize, learningRate: settings.learningRate,
       modelParamsB: request.targetParamsB, allocatedCu: inventory.totalCu, totalVramGb: inventory.totalVramGb,
-      gpuCount: Math.max(1, inventory.gpus.length), interconnectEfficiency: INTERCONNECT,
+      gpuCount: Math.max(1, inventory.gpus.length), interconnectEfficiency: formulas.INTERCONNECT,
       resourceFactor: rf.resourceFactor(request.type, settings.parameters), domainType: modelTypes.get(request.type).trainingDomain,
       coolingQuality: inventory.cooling.quality, stabilityBonus: inventory.cooling.stabilityBonus,
       optimizerEfficiency: research.optimizerEfficiency, optimizerStability: research.optimizerStability,

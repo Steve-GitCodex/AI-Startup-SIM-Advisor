@@ -159,6 +159,8 @@
     return p;
   }
 
+  const INTERCONNECT = 0.9;
+
   const PRECISION = {
     FourBit: { label: "4-bit / Low VRAM", ip: 0.7, servingVram: 1 },
     EightBit: { label: "8-bit / Balanced", ip: 0.88, servingVram: 2 },
@@ -170,6 +172,6 @@
     return { cu: Math.pow(ratio, 0.9) * 75, vramGb: Math.max(0.4, ratio * 48 * PRECISION[precision].servingVram) };
   }
 
-  ns.formulas = { project, projectRaw, bestLearningRate, averagePotency, foundationIp, deploymentResources, clamp, clamp01, PRECISION, DOMAIN_TYPES, ASSUMPTIONS, CONFIG };
+  ns.formulas = { INTERCONNECT, project, projectRaw, bestLearningRate, averagePotency, foundationIp, deploymentResources, clamp, clamp01, PRECISION, DOMAIN_TYPES, ASSUMPTIONS, CONFIG };
   if (typeof module !== "undefined") module.exports = ns.formulas;
 })(globalThis);

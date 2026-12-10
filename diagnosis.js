@@ -81,7 +81,7 @@
     if (t <= 600) return null;
     return {
       kind: "compute", severity: "improve", amount: inventory.totalCu,
-      message: `This run takes ~${minutes(t)}. Doubling compute (+${fmt(inventory.totalCu)} CU) roughly halves it.`,
+      message: `This run takes ~${minutes(t)} of real time (${fmt(t * 2 / 60, 1)} in-game hours). Doubling compute (+${fmt(inventory.totalCu)} CU) roughly halves it.`,
     };
   }
 
@@ -105,17 +105,8 @@
     };
   }
 
-  function miningFinding(inventory) {
-    const m = inventory.mining;
-    if (!m || !m.active || m.yieldsToTraining) return null;
-    return {
-      kind: "mining", severity: "improve", amount: 0,
-      message: "Mining is running and holding on to its compute. The game only gives training the CU that mining and services leave free, so the real training time can be much longer than shown here. Pause mining (or let it yield compute) while you train.",
-    };
-  }
-
   function diagnose(inventory, request, result) {
-    return [miningFinding(inventory), spareGpuFinding(inventory), ...bottlenecks(inventory, request, result)].filter(Boolean);
+    return [spareGpuFinding(inventory), ...bottlenecks(inventory, request, result)].filter(Boolean);
   }
 
   function bottlenecks(inventory, request, result) {
