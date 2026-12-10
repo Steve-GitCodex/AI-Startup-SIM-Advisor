@@ -1,0 +1,16 @@
+{
+  "name": "aiss-advisor-overlay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Always-on-top overlay window for the AI Startup Simulator advisor",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^39.0.0"
+  },
+  "allowScripts": {
+    "electron@39.8.10": true
+  }
+}

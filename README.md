@@ -9,3 +9,13 @@ Double-click **Open Advisor.cmd** (or the desktop shortcut). It starts a small l
 
 Formulas are ported from the game's own code and checked against it (`node --test tests/*.test.js`).
 Logic files (`game-formulas.js`, `optimizer.js`, `diagnosis.js`, …) have no UI code so they can be ported into an in-game mod.
+
+## Overlay window
+
+`Open Overlay.cmd` (or the "AI Startup Advisor Overlay" desktop shortcut) opens the advisor in a small window that stays on top of the game. Run the game in **borderless/windowed** mode; exclusive fullscreen hides every overlay.
+
+- **Ctrl+Shift+A** show / hide
+- **Ctrl+Shift+O** change transparency (100 / 90 / 75 / 60%)
+- **Ctrl+Shift+C** click-through on/off (clicks pass to the game)
+
+First-time setup: `cd overlay && npm install && npm approve-scripts electron && npm rebuild electron`.

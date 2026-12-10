@@ -100,3 +100,20 @@ ul { margin: 0; padding-left: 18px; }
 table.data td, table.data th { white-space: nowrap; }
 table.bars td:nth-child(2) { width: 100%; }
 table.bars .tierbar { min-width: 90px; }
+@media (max-width: 760px) {
+  body { font-size: 13px; }
+  .topbar { padding: 8px 12px; position: static; }
+  .topbar h1 { font-size: 1.05rem; }
+  .layout { grid-template-columns: 1fr; margin: 8px auto; padding: 0 8px; gap: 8px; }
+  .sidebar { position: static; }
+  .kpis { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .kpi { padding: 6px 10px; }
+  .kpi b { font-size: 1.05rem; }
+  .tabs { overflow-x: auto; flex-wrap: nowrap; }
+  .panel-box, #panel { overflow-x: auto; }
+  .tabs button { white-space: nowrap; }
+  .sidebar { grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 10px; }
+  .sidebar h2, .sidebar > p { display: none; }
+  .sidebar .fold { grid-column: 1 / -1; }
+  .topbar p { font-size: 0.75rem; }
+}
