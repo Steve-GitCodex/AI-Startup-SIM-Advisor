@@ -33,7 +33,7 @@
     const tiers = (x) => `${fmt(x.bronzeMb, 1)} / ${fmt(x.silverMb, 1)} / ${fmt(x.goldMb, 1)}`;
     $("inventory").hidden = false;
     $("inventory").innerHTML = `<h2>What you have</h2><div class="grid">
-      ${stat(inventory.spareGpus.count ? `GPUs installed (+${inventory.spareGpus.count} spare)` : "GPUs installed", inventory.gpus.length)}${stat("Compute (CU)", fmt(inventory.totalCu))}${stat("VRAM (GB)", fmt(inventory.totalVramGb))}
+      ${stat(inventory.spareGpus.count ? `GPUs installed (+${inventory.spareGpus.count} spare)` : "GPUs installed", inventory.gpus.length)}${stat(`Free compute (CU) · ${fmt(inventory.reserved.cu)} of ${fmt(inventory.installed.cu)} used by services`, fmt(inventory.totalCu))}${stat(`Free VRAM (GB) · ${fmt(inventory.reserved.vramGb)} of ${fmt(inventory.installed.vramGb)} used by services`, fmt(inventory.totalVramGb))}
       ${stat("Vision MB (B/S/G)", tiers(d.vision))}${stat("Speech MB (B/S/G)", tiers(d.speech))}${stat("Text MB (B/S/G)", tiers(d.text))}</div>`;
   }
 

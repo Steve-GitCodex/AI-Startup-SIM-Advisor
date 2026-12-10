@@ -33,7 +33,7 @@
     const fits = largestFittingSize(inventory, request);
     return {
       kind: "vram", severity: "blocker", amount: short,
-      message: `A ${fmt(request.targetParamsB, 1)}B model needs at least ${fmt(p.RequiredVramGb)} GB VRAM; you have ${fmt(inventory.totalVramGb)} GB. Add ~${fmt(Math.ceil(short))} GB of GPUs, or the largest size that fits today is ~${fmt(fits, 1)}B.`,
+      message: `A ${fmt(request.targetParamsB, 1)}B model needs at least ${fmt(p.RequiredVramGb)} GB VRAM; you have ${fmt(inventory.totalVramGb)} GB free (services hold ${fmt(inventory.reserved ? inventory.reserved.vramGb : 0)} GB). Add ~${fmt(Math.ceil(short))} GB of GPUs, or the largest size that fits today is ~${fmt(fits, 1)}B.`,
     };
   }
 

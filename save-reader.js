@@ -71,10 +71,15 @@
     const all = extractGpus(save);
     const gpus = all.filter((g) => g.installed);
     const spares = all.filter((g) => !g.installed);
+    const services = save.Services || [];
+    const installed = { cu: sum(gpus, "cu"), vramGb: sum(gpus, "vramGb") };
+    const reserved = { cu: services.reduce((t, x) => t + (x.reservedCu || 0), 0), vramGb: services.reduce((t, x) => t + (x.reservedVramGb || 0), 0) };
     return {
       gpus,
-      totalCu: sum(gpus, "cu"),
-      totalVramGb: sum(gpus, "vramGb"),
+      installed,
+      reserved,
+      totalCu: Math.max(0, installed.cu - reserved.cu),
+      totalVramGb: Math.max(0, installed.vramGb - reserved.vramGb),
       maxSingleVramGb: gpus.reduce((m, g) => Math.max(m, g.vramGb), 0),
       spareGpus: { count: spares.length, cu: sum(spares, "cu"), vramGb: sum(spares, "vramGb") },
       datasets: extractDatasets(save),

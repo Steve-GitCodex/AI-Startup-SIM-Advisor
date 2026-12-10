@@ -24,8 +24,9 @@ test("rejects tampered ciphertext", async () => {
 test("extracts inventory", async () => {
   const inv = saveReader.extractInventory(await saveReader.decryptSave(fixture()));
   assert.strictEqual(inv.gpus.length, 21);
-  assert.strictEqual(inv.totalVramGb, 178);
-  assert.strictEqual(inv.totalCu, 680);
+  assert.deepStrictEqual(inv.installed, { cu: 680, vramGb: 178 });
+  near(inv.totalCu, 680 - 83.98);
+  near(inv.totalVramGb, 178 - 51.0);
   assert.strictEqual(inv.maxSingleVramGb, 20);
   near(inv.datasets.vision.bronzeMb, 3.12);
   near(inv.datasets.vision.silverMb, 8.553);
@@ -58,4 +59,16 @@ test("counts only GPUs installed in racks; spares are reported separately", () =
 test("reads the lab's deployment precision", () => {
   assert.strictEqual(saveReader.extractInventory({ AiLab: { Quantization: 1 } }).lastRun.precision, "EightBit");
   assert.strictEqual(saveReader.extractInventory({}).lastRun.precision, "FourBit");
+});
+test("training budget is installed capacity minus what running services reserve", () => {
+  const board = { GpuPrefabId: "gpu", DisplayName: "g", ComputeUnits: 1000, VramGb: 200 };
+  const save = {
+    HardwareLayout: { LooseGpus: [{ CarrierBoardSlotPath: "Rack/SLOT", BoardState: board }] },
+    Services: [{ reservedCu: 300, reservedVramGb: 50 }, { reservedCu: 100.5, reservedVramGb: 10 }],
+  };
+  const inv = saveReader.extractInventory(save);
+  assert.deepStrictEqual(inv.installed, { cu: 1000, vramGb: 200 });
+  assert.deepStrictEqual(inv.reserved, { cu: 400.5, vramGb: 60 });
+  assert.strictEqual(inv.totalCu, 599.5);
+  assert.strictEqual(inv.totalVramGb, 140);
 });
