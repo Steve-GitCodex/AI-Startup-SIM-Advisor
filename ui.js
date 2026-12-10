@@ -1,27 +1,30 @@
 (function (root) {
-  const { saveReader, optimizer, diagnosis, formulas, modelTypes, architectures, render } = root.AISS;
+  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render } = root.AISS;
   const $ = (id) => document.getElementById(id);
-  const base64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const SLOT_KEY = "aiss-advisor-slot";
+  const decoded = new Map();
   let inventory = null;
+  let currentSlot = null;
+  let manualFile = false;
 
   function show(id, html) {
     $(id).hidden = false;
     $(id).innerHTML = html;
   }
 
-  async function loadBytes(bytes, label) {
-    try {
-      inventory = saveReader.extractInventory(await saveReader.decryptSave(bytes));
-      $("save-status").textContent = label;
-      show("inventory", render.inventoryHtml(inventory));
-      preselectFromLastRun();
-      $("request").hidden = false;
-      $("assumptions").hidden = false;
-      runRecommendation();
-    } catch (err) {
-      const reason = err.name === "SaveError" ? err.message : "Unexpected error reading the save.";
-      $("save-status").innerHTML = `<span class="bad">Couldn't read save: ${render.escapeHtml(reason)}</span> Close the game's save screen and relaunch, or use “Change save…”.`;
-    }
+  function showSave(save, label, isNewPlaythrough) {
+    inventory = saveReader.extractInventory(save);
+    $("save-status").textContent = label;
+    show("inventory", render.inventoryHtml(inventory));
+    if (isNewPlaythrough) preselectFromLastRun(); else fillArchitectures();
+    $("request").hidden = false;
+    $("assumptions").hidden = false;
+    runRecommendation();
+  }
+
+  function showError(err) {
+    const reason = err && err.name === "SaveError" ? err.message : "Unexpected error reading the save.";
+    $("save-status").innerHTML = `<span class="bad">Couldn't read save: ${render.escapeHtml(reason)}</span>`;
   }
 
   function preselectFromLastRun() {
@@ -53,6 +56,43 @@
     show("findings", render.findingsHtml(diagnosis.diagnose(inventory, request, result)));
   }
 
+  async function refreshSlots(slots, changed) {
+    for (const slot of changed) {
+      try {
+        decoded.set(slot, await saveReader.decryptSave(await saveSource.loadSlot(slot)));
+      } catch {
+        decoded.delete(slot);
+      }
+    }
+    const remembered = Number(localStorage.getItem(SLOT_KEY));
+    const selected = saveSource.pickSlot(slots, Number.isFinite(remembered) && localStorage.getItem(SLOT_KEY) !== null ? remembered : undefined);
+    $("slot").innerHTML = slots.map((s) => `<option value="${s.slot}">${render.escapeHtml(saveSource.slotLabel(s, decoded.get(s.slot)))}</option>`).join("");
+    $("slot").value = String(selected);
+    $("slot-label").hidden = slots.length === 0;
+    if (!manualFile && (selected !== currentSlot || changed.includes(selected))) showSlot(slots.find((s) => s.slot === selected), selected !== currentSlot);
+  }
+
+  function showSlot(slot, isNewPlaythrough) {
+    const save = decoded.get(slot.slot);
+    if (!save) return showError(null);
+    currentSlot = slot.slot;
+    const when = new Date(slot.modified).toLocaleTimeString();
+    showSave(save, `${saveSource.slotLabel(slot, save)} · saved ${when} · updates automatically when you save in game`, isNewPlaythrough);
+  }
+
+  function initSlots() {
+    let latest = [];
+    $("slot").addEventListener("change", () => {
+      localStorage.setItem(SLOT_KEY, $("slot").value);
+      manualFile = false;
+      refreshSlots(latest, []);
+    });
+    saveSource.watch(async (slots, changed) => {
+      latest = slots;
+      await refreshSlots(slots, changed);
+    });
+  }
+
   function init() {
     $("request").elements.type.innerHTML = Object.entries(modelTypes.TYPES)
       .map(([id, def]) => `<option value="${id}">${render.escapeHtml(def.label)}</option>`).join("");
@@ -67,15 +107,15 @@
     });
     $("save-picker").addEventListener("change", async (e) => {
       const file = e.target.files[0];
-      if (file) await loadBytes(new Uint8Array(await file.arrayBuffer()), `${file.name} · picked manually`);
+      if (!file) return;
+      try {
+        manualFile = true;
+        currentSlot = null;
+        showSave(await saveReader.decryptSave(new Uint8Array(await file.arrayBuffer())), `${file.name} · opened manually (won't auto-update)`, true);
+      } catch (err) { showError(err); }
     });
-    const snap = root.AISS_SAVE;
-    if (snap && snap.base64) {
-      const when = new Date(snap.modified).toLocaleString();
-      loadBytes(base64ToBytes(snap.base64), `${snap.path.split(/[\\/]/).pop()} · saved ${when}`);
-    } else {
-      $("save-status").textContent = "No save loaded. Open this page with “Open Advisor.cmd”, or use “Change save…” and pick your save_N.dat.";
-    }
+    if (saveSource.served()) initSlots();
+    else $("save-status").textContent = "Open the advisor with the desktop shortcut to see your playthroughs, or use “Open file…”.";
   }
 
   init();

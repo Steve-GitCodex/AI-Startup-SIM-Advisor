@@ -13,7 +13,10 @@
         <h1>Training Advisor</h1>
         <p id="save-status" class="muted">Loading save…</p>
       </div>
-      <label class="button secondary">Change save…<input id="save-picker" type="file" accept=".dat" hidden></label>
+      <div class="slot-picker">
+        <label id="slot-label" hidden>Playthrough<select id="slot"></select></label>
+        <label class="button secondary">Open file…<input id="save-picker" type="file" accept=".dat" hidden></label>
+      </div>
     </header>
 
     <section id="inventory" class="card" hidden></section>
@@ -42,7 +45,7 @@
     <details id="assumptions" class="card muted" hidden><summary>Assumptions</summary><ul></ul></details>
   </main>
 
-  <script src="save-data.js" onerror="void 0"></script>
+  <script src="save-source.js"></script>
   <script src="model-types.js"></script>
   <script src="save-reader.js"></script>
   <script src="game-formulas.js"></script>

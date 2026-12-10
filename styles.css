@@ -62,3 +62,5 @@ table.data thead th { color: var(--muted); font-weight: 600; font-size: 0.82rem;
 select[name="type"] { width: 13rem; }
 tr.chosen td { font-weight: 700; }
 summary { cursor: pointer; font-weight: 600; }
+.slot-picker { display: flex; gap: 10px; align-items: end; }
+#slot { width: 16rem; }
