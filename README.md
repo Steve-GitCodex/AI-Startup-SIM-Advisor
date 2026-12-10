@@ -15,7 +15,7 @@ Logic files (`game-formulas.js`, `optimizer.js`, `diagnosis.js`, …) have no UI
 `Open Overlay.cmd` (or the "AI Startup Advisor Overlay" desktop shortcut) opens the advisor in a small window that stays on top of the game. Run the game in **borderless/windowed** mode; exclusive fullscreen hides every overlay.
 
 - **Ctrl+Shift+A** show / hide
-- **Ctrl+Shift+O** change transparency (100 / 90 / 75 / 60%)
+- **Ctrl+Shift+O** change transparency (97 / 90 / 80 / 100%)
 - **Ctrl+Shift+C** click-through on/off (clicks pass to the game)
 
 First-time setup: `cd overlay && npm install && npm approve-scripts electron && npm rebuild electron`.

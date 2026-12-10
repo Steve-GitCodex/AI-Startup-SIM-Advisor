@@ -6,7 +6,7 @@ const http = require("node:http");
 
 const ADVISOR_URL = "http://localhost:47615/?overlay=1";
 const SERVER_SCRIPT = path.join(__dirname, "..", "advisor-server.ps1");
-const OPACITY_STEPS = [1, 0.9, 0.75, 0.6];
+const OPACITY_STEPS = [1, 0.97, 0.9, 0.8];
 const SHORTCUTS = { toggle: "Control+Shift+A", opacity: "Control+Shift+O", clickThrough: "Control+Shift+C" };
 const boundsFile = () => path.join(app.getPath("userData"), "window.json");
 
