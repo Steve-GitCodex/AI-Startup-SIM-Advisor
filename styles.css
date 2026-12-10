@@ -117,3 +117,11 @@ table.bars .tierbar { min-width: 90px; }
   .sidebar .fold { grid-column: 1 / -1; }
   .topbar p { font-size: 0.75rem; }
 }
+html { color-scheme: dark; scrollbar-color: #3a4150 transparent; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #3a4150; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #556070; }
+::-webkit-scrollbar-corner { background: transparent; }
+.tabs { scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
