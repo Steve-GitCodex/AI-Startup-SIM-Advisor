@@ -43,15 +43,15 @@
       <td>${tierBar(s.tiers, s.totalMb)}</td><td>${fmt(s.totalMb * s.efficiency, 1)} MB</td></tr>`).join("");
     const allRows = dataQuality.summary(inventory.datasets).map((d) => {
       const refine = d.tiers.bronzeMb > 0.05
-        ? `Refine ${fmt(d.tiers.bronzeMb, 1)} MB → quality ${fmt(d.strengthIfRefined)}`
-        : `<span class="muted">nothing to refine</span>`;
-      return `<tr><th>${escapeHtml(d.label)}</th><td>${tierBar(d.tiers, d.totalMb)}</td><td>${fmt(d.tiers.bronzeMb, 1)}</td><td>${fmt(d.tiers.silverMb, 1)}</td><td>${fmt(d.tiers.goldMb, 1)}</td><td>${strengthCell(d.strength)}</td><td class="small">${refine}</td></tr>`;
+        ? `${fmt(d.tiers.bronzeMb, 1)} MB → ${fmt(d.strengthIfRefined)}`
+        : `<span class="muted">—</span>`;
+      return `<tr><th>${escapeHtml(d.label)}</th><td>${tierBar(d.tiers, d.totalMb)}</td><td>${fmt(d.tiers.bronzeMb, 1)}</td><td>${fmt(d.tiers.silverMb, 1)}</td><td>${fmt(d.tiers.goldMb, 1)}</td><td>${strengthCell(d.strength)}</td><td>${refine}</td></tr>`;
     }).join("");
     return `<div class="panel-box"><h3>Data this ${escapeHtml(modelTypes.get(type).label)} trains on</h3>
         <p>${fmt(model.usableMb, 1)} MB usable · quality ${strengthCell(model.strength)}</p>
         <table class="data bars">${sourceRows}</table></div>
       <div class="panel-box"><h3>All your data</h3>
-        <table class="data bars"><thead><tr><th>Kind</th><th>Mix</th><th>Bronze</th><th>Silver</th><th>Gold</th><th>Quality</th><th>Refining</th></tr></thead><tbody>${allRows || `<tr><td colspan="7" class="muted">No data collected yet.</td></tr>`}</tbody></table></div>
+        <table class="data bars"><thead><tr><th>Kind</th><th>Mix</th><th>Bronze</th><th>Silver</th><th>Gold</th><th>Quality</th><th title="Quality after refining all Bronze to Silver">If refined</th></tr></thead><tbody>${allRows || `<tr><td colspan="7" class="muted">No data collected yet.</td></tr>`}</tbody></table></div>
       <details class="fold"><summary>What Bronze, Silver and Gold mean</summary><p class="small">Every MB of data has a grade. Bronze is raw data from jobs (strength 100),
         Silver is refined Bronze (300) and Gold is top quality (800). Quality is the average strength of the data a model trains on: higher quality means more IP
         and better models. The total amount (any grade) is what keeps overfit risk down. Image Generation also learns from Vision data at 60%; Edge AI uses all of it.</p></details>`;

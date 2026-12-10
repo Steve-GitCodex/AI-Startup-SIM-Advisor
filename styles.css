@@ -97,3 +97,6 @@ table.bars td:nth-child(2) { width: 38%; }
 .fold[open] summary { margin-bottom: 8px; }
 .fold label { margin-top: 8px; }
 ul { margin: 0; padding-left: 18px; }
+table.data td, table.data th { white-space: nowrap; }
+table.bars td:nth-child(2) { width: 100%; }
+table.bars .tierbar { min-width: 90px; }

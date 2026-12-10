@@ -120,6 +120,12 @@
       });
     }
     $("request").addEventListener("submit", (e) => { e.preventDefault(); runRecommendation(); });
+    let typing = null;
+    $("request").addEventListener("input", (e) => {
+      if (e.target.tagName !== "INPUT" || !inventory) return;
+      clearTimeout(typing);
+      typing = setTimeout(runRecommendation, 250);
+    });
     $("request").addEventListener("change", (e) => {
       if (e.target.name === "type") fillArchitectures();
       if (inventory) runRecommendation();
