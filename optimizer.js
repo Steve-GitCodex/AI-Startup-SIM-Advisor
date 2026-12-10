@@ -5,8 +5,8 @@
   const rf = load("resourceFactor", "./resource-factor.js");
   const calibration = load("calibration", "./calibration.js");
   const sizing = load("modelSizing", "./model-sizing.js");
+  const modelTypes = load("modelTypes", "./model-types.js");
 
-  const DOMAIN_BY_TYPE = { Vision: "vision", Speech: "speech", LLM: "text" };
   const EPOCHS = [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100];
   const BATCHES = [8, 16, 32, 64, 128, 256, 512, 1024];
   const INTERCONNECT = 0.9;
@@ -15,11 +15,7 @@
 
   const precisionOf = (request) => (formulas.PRECISION[request.precision] ? request.precision : DEFAULT_PRECISION);
 
-  function dataFor(inventory, type) {
-    const domain = DOMAIN_BY_TYPE[type];
-    if (!domain) throw new Error(`unsupported type: ${type}`);
-    return inventory.datasets[domain] || { bronzeMb: 0, silverMb: 0, goldMb: 0 };
-  }
+  const dataFor = (inventory, type) => modelTypes.usableData(inventory.datasets, type);
 
   function baseParameters(inventory, type) {
     return inventory.lastRun && inventory.lastRun.type === type ? { ...inventory.lastRun.parameters } : {};
@@ -33,7 +29,7 @@
       ...data, epochs: settings.epochs, batchSize: settings.batchSize, learningRate: settings.learningRate,
       modelParamsB: request.targetParamsB, allocatedCu: inventory.totalCu, totalVramGb: inventory.totalVramGb,
       gpuCount: Math.max(1, inventory.gpus.length), interconnectEfficiency: INTERCONNECT,
-      resourceFactor: rf.resourceFactor(request.type, settings.parameters), domainType: formulas.DOMAIN_TYPES[request.type],
+      resourceFactor: rf.resourceFactor(request.type, settings.parameters), domainType: modelTypes.get(request.type).trainingDomain,
       coolingQuality: inventory.cooling.quality, stabilityBonus: inventory.cooling.stabilityBonus,
       optimizerEfficiency: research.optimizerEfficiency, optimizerStability: research.optimizerStability,
       regularization: settings.parameters.Regularization ?? 0.15, validationSplit: settings.parameters["Validation Split"] ?? 0.1,
@@ -77,6 +73,6 @@
     return { feasible: true, settings: ok[0].settings, projection: ok[0].projection, alternatives: ok.slice(1, 4), ...design };
   }
 
-  ns.optimizer = { recommend, evaluate, score, DOMAIN_BY_TYPE };
+  ns.optimizer = { recommend, evaluate, score, dataFor };
   if (typeof module !== "undefined") module.exports = ns.optimizer;
 })(globalThis);

@@ -4,8 +4,8 @@
   const formulas = load("formulas", "./game-formulas.js");
   const rf = load("resourceFactor", "./resource-factor.js");
   const optimizer = load("optimizer", "./optimizer.js");
+  const modelTypes = load("modelTypes", "./model-types.js");
 
-  const DOMAIN_LABEL = { vision: "Vision", speech: "Speech/Audio", text: "Text" };
   const fmt = (v, digits = 0) => Number(v).toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
   const pct = (v) => `${fmt(v * 100, 1)}%`;
   const minutes = (s) => (s >= 90 ? `${fmt(s / 60, 1)} min` : `${fmt(s)} s`);
@@ -47,8 +47,8 @@
   }
 
   function dataFindings(inventory, request, result) {
-    const data = inventory.datasets[optimizer.DOMAIN_BY_TYPE[request.type]];
-    const label = DOMAIN_LABEL[optimizer.DOMAIN_BY_TYPE[request.type]];
+    const data = optimizer.dataFor(inventory, request.type);
+    const label = modelTypes.DOMAIN_LABELS[modelTypes.get(request.type).domain];
     const total = data.bronzeMb + data.silverMb + data.goldMb;
     if (total <= 0.001) {
       return [{ kind: "data", severity: "blocker", amount: 0, message: `No ${label} data yet. Complete ${label} jobs by hand to collect training data.` }];

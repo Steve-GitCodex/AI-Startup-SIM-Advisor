@@ -5,7 +5,8 @@
   const IV = "99-P3rs1st3nc3-X";
   const SAVE_KEY_PHRASE = "AIStartupSimulator::Persistence::SaveKey::v1";
   const AUTH_KEY_PHRASE = "AIStartupSimulator::Persistence::AuthKey::v1";
-  const DOMAIN_BY_PREFIX = { vision: "vision", audio: "speech", text: "text" };
+  const { DATASET_DOMAINS } = root.AISS.modelTypes || require("./model-types.js");
+  const DOMAIN_BY_PREFIX = { vision: 1, audio: 2, text: 3 };
   const PRECISION_BY_MODE = ["FourBit", "EightBit", "Float16"];
   const TIER_BY_STAGE = ["bronzeMb", "silverMb", "goldMb"];
 
@@ -50,9 +51,9 @@
 
   function extractDatasets(save) {
     const datasets = {};
-    for (const domain of Object.values(DOMAIN_BY_PREFIX)) datasets[domain] = { bronzeMb: 0, silverMb: 0, goldMb: 0 };
+    for (const domain of Object.values(DATASET_DOMAINS)) datasets[domain] = { bronzeMb: 0, silverMb: 0, goldMb: 0 };
     for (const pack of save.DatasetPacks || []) {
-      const domain = DOMAIN_BY_PREFIX[String(pack.ProfileId || "").split(".")[0]];
+      const domain = DATASET_DOMAINS[pack.LegacyDomain ?? DOMAIN_BY_PREFIX[String(pack.ProfileId || "").split(".")[0]]];
       const tier = TIER_BY_STAGE[pack.Stage];
       if (domain && tier) datasets[domain][tier] += pack.AmountMb || 0;
     }

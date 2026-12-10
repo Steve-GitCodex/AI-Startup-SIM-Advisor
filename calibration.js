@@ -2,6 +2,7 @@
   const ns = (root.AISS = root.AISS || {});
   const formulas = root.AISS.formulas || (typeof require !== "undefined" && require("./game-formulas.js"));
   const rf = root.AISS.resourceFactor || (typeof require !== "undefined" && require("./resource-factor.js"));
+  const modelTypes = root.AISS.modelTypes || (typeof require !== "undefined" && require("./model-types.js"));
 
   const SCALED_FIELDS = ["RequiredVramGb", "EstimatedSeconds", "TotalIpGain", "QualityMultiplier", "FinalLossEstimate"];
   const NEUTRAL = { type: null, optimizerEfficiency: 1, optimizerStability: 1, ratios: {}, source: "none" };
@@ -14,7 +15,7 @@
       learningRate: p.LearningRateFactor, modelParamsB: p.ModelSizeB, allocatedCu: p.AllocatedCu,
       totalVramGb: p.VramPressure > 0 ? p.RequiredVramGb / p.VramPressure : inventory.totalVramGb,
       resourceFactor: rf.resourceFactor(lastRun.type, lastRun.parameters),
-      domainType: formulas.DOMAIN_TYPES[lastRun.type] ?? formulas.DOMAIN_TYPES.LLM,
+      domainType: (modelTypes.TYPES[lastRun.type] || modelTypes.TYPES.LLM).trainingDomain,
       regularization: lastRun.parameters.Regularization ?? 0.15,
       validationSplit: lastRun.parameters["Validation Split"] ?? 0.1,
     };
