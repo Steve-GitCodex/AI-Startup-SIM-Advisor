@@ -9,7 +9,7 @@ function registerSettingsWindow({ icon, getValues, applyPatch }) {
   return function openSettings() {
     if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
     win = new BrowserWindow({
-      width: 420, height: 600, resizable: false, minimizable: false, maximizable: false,
+      width: 440, height: 620, useContentSize: true, resizable: false, minimizable: false, maximizable: false,
       title: "Advisor settings", backgroundColor: "#0f1115", alwaysOnTop: true, icon, autoHideMenuBar: true,
       webPreferences: { preload: path.join(__dirname, "settings-preload.js"), contextIsolation: true, sandbox: true },
     });

@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 
 const DEFAULTS = {
+  startWithWindows: true,
   onGameStart: "bubble",
   onGameExit: "hide",
   bubbleSize: 48,
@@ -9,6 +10,7 @@ const DEFAULTS = {
 };
 
 const CHOICES = {
+  startWithWindows: [true, false],
   onGameStart: ["bubble", "advisor", "nothing"],
   onGameExit: ["hide", "keep"],
   bubbleSize: [40, 48, 60],

@@ -84,8 +84,6 @@ const ACTIONS = {
   clickThrough: () => setClickThrough(!clickThrough),
 };
 
-const startsWithWindows = () => app.getLoginItemSettings({ name: "AI Startup Advisor", path: process.execPath, args: [app.getAppPath(), BACKGROUND_FLAG] }).openAtLogin;
-
 function setStartWithWindows(on) {
   app.setLoginItemSettings({ openAtLogin: on, name: "AI Startup Advisor", path: process.execPath, args: [app.getAppPath(), BACKGROUND_FLAG] });
 }
@@ -93,7 +91,7 @@ function setStartWithWindows(on) {
 function bubbleMenu() {
   return [
     { label: panel.isVisible() ? "Hide advisor" : "Open advisor", click: togglePanel },
-    { label: "Start with Windows (waits for the game)", type: "checkbox", checked: startsWithWindows(), click: (item) => setStartWithWindows(item.checked) },
+    { label: "Start with Windows (waits for the game)", type: "checkbox", checked: settings.get().startWithWindows, click: (item) => applySettings({ startWithWindows: item.checked }) },
     { label: "Settings…", click: () => openSettings() },
     { type: "separator" },
     { label: "Quit", click: () => app.quit() },
@@ -169,23 +167,18 @@ function enableAutostartOnce() {
   fs.writeFileSync(marker, new Date().toISOString());
 }
 
-function currentSettings() {
-  return { ...settings.get(), startWithWindows: startsWithWindows() };
-}
-
 function applySettings(patch) {
-  const { startWithWindows, ...rest } = patch;
-  if (typeof startWithWindows === "boolean") setStartWithWindows(startWithWindows);
-  const next = settings.update(rest);
+  const next = settings.update(patch);
+  if (typeof patch.startWithWindows === "boolean") setStartWithWindows(next.startWithWindows);
   panel.setOpacity(next.opacity);
   bubble.resize(next.bubbleSize);
   showHint();
-  return currentSettings();
+  return next;
 }
 
 async function start() {
   settings = createSettings(dataFile("settings.json"));
-  openSettings = registerSettingsWindow({ icon: ICON, getValues: currentSettings, applyPatch: applySettings });
+  openSettings = registerSettingsWindow({ icon: ICON, getValues: () => settings.get(), applyPatch: applySettings });
   enableAutostartOnce();
   await ensureServer();
   bubble = createBubble({ positionFile: dataFile("bubble.json"), onToggle: togglePanel, menuItems: bubbleMenu, size: settings.get().bubbleSize });
