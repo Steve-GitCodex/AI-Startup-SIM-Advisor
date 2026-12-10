@@ -16,7 +16,7 @@ const save = {
     name: "AI Service Platform", stability: 1, requiredCu: 500, allocatedCu: 400, requiredVramGb: 300, allocatedVramGb: 300,
     plans: [
       { planType: 3, isEnabled: true, subscribers: 89, pricePerDay: 0, dailyRevenue: 0, minimumModelParamsB: 0 },
-      { planType: 2, isEnabled: true, subscribers: 3, pricePerDay: 15, dailyRevenue: 45, minimumModelParamsB: 300 },
+      { planType: 2, isEnabled: true, subscribers: 3, pricePerDay: 15, dailyRevenue: 45, minimumModelParamsB: 300, priceElasticity: 0.65 },
       { planType: 4, isEnabled: true, subscribers: 164, pricePerDay: 1, dailyRevenue: 164, minimumModelParamsB: 7 },
     ],
   }],
@@ -55,7 +55,10 @@ test("service quality is the weakest of stability, compute and VRAM", () => {
   near(s.quality, 0.8, 1e-9);
   near(s.extraChurnPerDay, 0.08 * 0.2, 1e-9);
   assert.deepStrictEqual(s.plans.map((p) => p.name), ["Free", "Basic", "Enterprise"]);
-  assert.strictEqual(s.plans.find((p) => p.name === "Enterprise").priceAdvice, 2);
+  const enterprise = s.plans.find((p) => p.name === "Enterprise");
+  near(enterprise.fair, 15, 1e-9);
+  near(enterprise.bestPrice, 30, 0.01);
+  assert.ok(enterprise.gain > 0.05);
   near(s.dailyRevenue, 209, 1e-9);
 });
 

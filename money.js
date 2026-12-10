@@ -1,6 +1,7 @@
 (function (root) {
   const ns = (root.AISS = root.AISS || {});
   const { clamp01 } = root.AISS.formulas || require("./game-formulas.js");
+  const pricing = root.AISS.pricing || require("./pricing.js");
 
   const COINS = {
     RVN: { name: "Ravencoin", multiplier: 1.18, basePrice: 0.032, swing: 0.075, vramGb: 4 },
@@ -12,11 +13,11 @@
   const BEST_COIN = "RVN";
 
   const PLANS = {
-    3: { name: "Free", order: 0, priceAdvice: null },
-    4: { name: "Basic", order: 1, priceAdvice: 0.85 },
-    0: { name: "Standard", order: 2, priceAdvice: 0.85 },
-    1: { name: "Pro", order: 3, priceAdvice: 1 },
-    2: { name: "Enterprise", order: 4, priceAdvice: 2 },
+    3: { name: "Free", order: 0 },
+    4: { name: "Basic", order: 1 },
+    0: { name: "Standard", order: 2 },
+    1: { name: "Pro", order: 3 },
+    2: { name: "Enterprise", order: 4 },
   };
   const QUALITY_CHURN_PER_DAY = 0.08;
   const MAX_REQUESTS = 40;
@@ -60,13 +61,23 @@
 
   const fulfilled = (got, need) => (need > 0.01 ? got / need : 1);
 
-  function service(s) {
+  function planAdvice(s, p, records) {
+    const fair = pricing.fairPrice(s, p, records);
+    if (!(fair > 0)) return { fair: 0, bestPrice: 0, gain: 0 };
+    const elasticity = p.priceElasticity || 1;
+    const bestPrice = fair * pricing.bestPriceRatio(elasticity);
+    const now = pricing.relativeRevenue((p.pricePerDay || 0) / fair, elasticity);
+    const best = pricing.relativeRevenue(bestPrice / fair, elasticity);
+    return { fair, bestPrice, gain: now > 0 ? best / now - 1 : 0 };
+  }
+
+  function service(s, records) {
     const compute = fulfilled(s.allocatedCu || 0, s.requiredCu || 0);
     const vram = fulfilled(s.allocatedVramGb || 0, s.requiredVramGb || 0);
     const quality = Math.min(clamp01(s.stability ?? 1), clamp01(Math.min(compute, vram)));
     const plans = (s.plans || []).filter((p) => p.isEnabled && PLANS[p.planType]).map((p) => ({
       ...PLANS[p.planType], subscribers: p.subscribers || 0, price: p.pricePerDay || 0,
-      dailyRevenue: p.dailyRevenue || 0, minParamsB: p.minimumModelParamsB || 0,
+      dailyRevenue: p.dailyRevenue || 0, minParamsB: p.minimumModelParamsB || 0, ...planAdvice(s, p, records),
     })).sort((a, b) => a.order - b.order);
     return {
       name: s.name || "AI service", model: s.assignedModelName || "", quality, compute, vram,
@@ -87,7 +98,7 @@
   }
 
   function analyze(save) {
-    return { mining: mining(save), services: (save.Services || []).map(service), requests: requests(save), wallet: save.WalletBalance || 0 };
+    return { mining: mining(save), services: (save.Services || []).map((s) => service(s, save.ModelRecords)), requests: requests(save), wallet: save.WalletBalance || 0 };
   }
 
   ns.money = { analyze, requestReward, requestQuota, COINS, SELL_TARGET };

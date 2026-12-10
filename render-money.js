@@ -3,12 +3,7 @@
   const { escapeHtml, fmt, pct, smart } = root.AISS.render || require("./render.js");
   const { kpi } = root.AISS.renderPanels || require("./render-panels.js");
 
-  const usd = (v) => `$${Math.abs(v) >= 1000 ? fmt(v) : smart(v)}`;
-  const PRICE_TIPS = {
-    0.85: "about 15% below fair price",
-    1: "right at fair price",
-    2: "up to 2× fair price — these customers barely react to price",
-  };
+  const usd = (v) => `$${Math.abs(v) >= 100 ? fmt(v) : Math.abs(v) >= 0.1 ? fmt(v, 2) : smart(v)}`;
 
   function kpisHtml(m) {
     const serviceDaily = m.services.reduce((t, s) => t + s.dailyRevenue, 0);
@@ -38,20 +33,34 @@
       </ul></div>`;
   }
 
+  const PRICE_TOLERANCE = 0.02;
+
+  function planRow(p) {
+    const settled = !p.fair || Math.abs(p.bestPrice - p.price) <= PRICE_TOLERANCE * p.fair;
+    const effect = !p.fair ? `<span class="muted">brings in users who upgrade later</span>` : settled ? `<span class="good">already best</span>` : `<b class="good">+${pct(p.gain)}</b> revenue`;
+    return `<tr><th>${p.name}</th><td>${fmt(p.subscribers)}</td><td>${usd(p.dailyRevenue)}</td><td>${p.price ? usd(p.price) : "free"}</td>
+      <td>${p.fair ? usd(p.fair) : "—"}</td><td>${p.fair ? `<b>${usd(p.bestPrice)}</b>` : "—"}</td><td>${effect}</td><td>${p.minParamsB ? `${fmt(p.minParamsB)}B+` : "—"}</td></tr>`;
+  }
+
+  function pricingVerdict(plans) {
+    const changes = plans.filter((p) => p.fair && Math.abs(p.bestPrice - p.price) > PRICE_TOLERANCE * p.fair && p.gain > 0.005);
+    if (!changes.length) return `<p class="verdict good">Your plan prices are already where they earn the most.</p>`;
+    return `<p class="verdict warn">Change prices: ${changes.map((p) => `<b>${p.name}</b> ${usd(p.price)} → <b>${usd(p.bestPrice)}</b> (+${pct(p.gain)})`).join(" · ")}</p>`;
+  }
+
   function serviceHtml(s) {
     const tone = s.quality >= 0.99 ? "good" : s.quality >= 0.9 ? "warn" : "bad";
     const short = s.quality >= 0.99 ? [] : [s.missingCu > 0.5 && `${fmt(s.missingCu)} CU`, s.missingVramGb > 0.5 && `${fmt(s.missingVramGb)} GB VRAM`].filter(Boolean);
     const verdict = short.length
       ? `<p class="verdict ${tone}">Quality <b>${pct(s.quality)}</b>: the service is short <b>${short.join(" and ")}</b>. Every 10% of quality lost costs 0.8% of your subscribers per day and slows new sign-ups.</p>`
       : `<p class="verdict ${tone}">Quality <b>${pct(s.quality)}</b>${s.quality < 0.99 ? ` — limited by stability (${pct(s.stability)}).` : ": it has all the compute it needs."}</p>`;
-    const rows = s.plans.map((p) => `<tr><th>${p.name}</th><td>${fmt(p.subscribers)}</td><td>${p.price ? usd(p.price) : "free"}</td><td>${usd(p.dailyRevenue)}</td>
-      <td>${p.minParamsB ? `${fmt(p.minParamsB)}B+` : "—"}</td><td class="muted">${p.priceAdvice ? PRICE_TIPS[p.priceAdvice] : "brings in users who upgrade later"}</td></tr>`).join("");
-    return `<div class="panel-box"><h3>${escapeHtml(s.name)}${s.model ? ` <span class="muted">· ${escapeHtml(s.model)}</span>` : ""}</h3>${verdict}
-      <table class="data"><thead><tr><th>Plan</th><th>Subscribers</th><th>Price/day</th><th>Revenue/day</th><th>Needs model</th><th style="text-align:left">Best price</th></tr></thead><tbody>${rows}</tbody></table>
+    const rows = s.plans.map(planRow).join("");
+    return `<div class="panel-box"><h3>${escapeHtml(s.name)}${s.model ? ` <span class="muted">· ${escapeHtml(s.model)}</span>` : ""}</h3>${verdict}${pricingVerdict(s.plans)}
+      <table class="data"><thead><tr><th>Plan</th><th>Subscribers</th><th>Revenue/day</th><th>Your price</th><th title="What the game thinks this plan is worth with your current models">Fair price</th><th>Best price</th><th>Effect</th><th>Needs model</th></tr></thead><tbody>${rows}</tbody></table>
       <ul class="muted">
-        <li>"Fair price" depends on how smart your model is for each plan. Pricing above it makes people leave: 4% more per day for every 1× over.</li>
-        <li>Price changes only gain about 5%. A smarter model raises demand for every plan — that's the big lever.</li>
-      </ul></div>`;
+        <li>Fair price = the plan's base price, raised by up to 2.5× once your models get close to the best possible model for that plan (and over 2000B for Enterprise). Normal models leave it at the base price.</li>
+        <li>Pricing above fair costs you sign-ups and makes people leave (4% more per day for every 1× over). Enterprise customers barely mind, so it pays to charge them 2× fair.</li>
+        <li>Price changes affect new sign-ups; people who already subscribed may keep their old rate until it renews.</li>      </ul></div>`;
   }
 
   function requestsHtml(r) {
