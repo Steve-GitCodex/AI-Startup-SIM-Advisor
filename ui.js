@@ -1,5 +1,5 @@
 (function (root) {
-  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels } = root.AISS;
+  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney } = root.AISS;
   const TAB_KEY = "aiss-advisor-tab";
   const EXTRA_NOTES = [
     "Cooling isn't read from the save yet; set it under Advanced (1 = normal).",
@@ -11,11 +11,13 @@
   const SLOT_KEY = "aiss-advisor-slot";
   const decoded = new Map();
   let inventory = null;
+  let moneyView = null;
   let currentSlot = null;
   let manualFile = false;
 
   function showSave(save, label, isNewPlaythrough) {
     inventory = saveReader.extractInventory(save);
+    moneyView = money.analyze(save);
     $("save-status").textContent = label;
     if (isNewPlaythrough) preselectFromLastRun(); else fillArchitectures();
     $("request").hidden = false;
@@ -63,6 +65,7 @@
     if (tab === "architecture") return renderPanels.architectureHtml(request.type, result, inventory);
     if (tab === "precision") return renderPanels.precisionHtml(result, inventory);
     if (tab === "hardware") return renderPanels.hardwareHtml(inventory);
+    if (tab === "money") return renderMoney.moneyHtml(moneyView);
     if (tab === "about") return `<div class="panel-box"><h3>How the numbers are made</h3><ul>${formulas.ASSUMPTIONS.concat(EXTRA_NOTES).map((a) => `<li>${render.escapeHtml(a)}</li>`).join("")}</ul></div>`;
     return render.planHtml(request, result, inventory, findings);
   }

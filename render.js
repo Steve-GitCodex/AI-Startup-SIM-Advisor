@@ -95,6 +95,6 @@
           <p class="muted small">${calibration}</p></div>
       </div><div class="panel-box">${findingsHtml(findings)}</div>${alternativesHtml(result)}`;
   }
-  ns.render = { gameClock, labSettings, forecast, planHtml, findingsHtml, rowsHtml, escapeHtml, fmt, pct, sizeLabel };
+  ns.render = { gameClock, labSettings, forecast, planHtml, findingsHtml, rowsHtml, escapeHtml, fmt, pct, smart, sizeLabel };
   if (typeof module !== "undefined") module.exports = ns.render;
 })(globalThis);

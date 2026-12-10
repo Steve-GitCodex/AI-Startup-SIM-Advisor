@@ -1,0 +1,67 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const money = require("../money.js");
+const { near } = require("./helpers.js");
+
+const coin = (CoinId, AllocatedComputeUnits, HeldAmount, AverageAcquisitionPrice) => ({ CoinId, AllocatedComputeUnits, HeldAmount, AverageAcquisitionPrice });
+
+const save = {
+  MiningCoinStates: [coin("BTC", 600, 0.04, 61000), coin("ETC", 600, 100, 25), coin("RVN", 600, 100000, 0.03), coin("ERG", 600, 1000, 1.7)],
+  HomeMorningBrief: { MinedCoinValue: 1880 },
+  FacilityLevel: 21,
+  IntelligencePoints: 7571,
+  DailyRequestsReceived: 4,
+  DailyRequestRevenue: 14.6,
+  Services: [{
+    name: "AI Service Platform", stability: 1, requiredCu: 500, allocatedCu: 400, requiredVramGb: 300, allocatedVramGb: 300,
+    plans: [
+      { planType: 3, isEnabled: true, subscribers: 89, pricePerDay: 0, dailyRevenue: 0, minimumModelParamsB: 0 },
+      { planType: 2, isEnabled: true, subscribers: 3, pricePerDay: 15, dailyRevenue: 45, minimumModelParamsB: 300 },
+      { planType: 4, isEnabled: true, subscribers: 164, pricePerDay: 1, dailyRevenue: 164, minimumModelParamsB: 7 },
+    ],
+  }],
+};
+
+test("request reward matches the game for a 47.8 MB job", () => {
+  near(money.requestReward(47.8), 25.41, 0.01);
+  assert.ok(money.requestReward(500) > 150);
+});
+
+test("daily request quota caps at 40", () => {
+  assert.strictEqual(money.requestQuota(21, 7571), 40);
+  assert.strictEqual(money.requestQuota(1, 0), 12);
+  assert.strictEqual(money.requestQuota(3, 400), 16);
+});
+
+test("mining recommends the coin with the best multiplier and sizes the gain", () => {
+  const m = money.analyze(save).mining;
+  assert.strictEqual(m.best.id, "RVN");
+  near(m.currentMultiplier, (0.72 + 1.05 + 1.18 + 0.82) / 4, 1e-9);
+  near(m.gainIfBest, 1.18 / m.currentMultiplier - 1, 1e-9);
+  near(m.projectedDaily, 1880 * (1 + m.gainIfBest), 1e-6);
+  const rvn = m.coins.find((c) => c.id === "RVN");
+  near(rvn.heldValue, 3000, 1e-6);
+  near(rvn.sellAt, 0.032 * 1.5, 1e-9);
+});
+
+test("mining with nothing allocated reports idle", () => {
+  const m = money.analyze({ MiningCoinStates: [] }).mining;
+  assert.strictEqual(m.active, false);
+  assert.strictEqual(m.gainIfBest, 0);
+});
+
+test("service quality is the weakest of stability, compute and VRAM", () => {
+  const s = money.analyze(save).services[0];
+  near(s.quality, 0.8, 1e-9);
+  near(s.extraChurnPerDay, 0.08 * 0.2, 1e-9);
+  assert.deepStrictEqual(s.plans.map((p) => p.name), ["Free", "Basic", "Enterprise"]);
+  assert.strictEqual(s.plans.find((p) => p.name === "Enterprise").priceAdvice, 2);
+  near(s.dailyRevenue, 209, 1e-9);
+});
+
+test("requests summary uses facility level and IP", () => {
+  const r = money.analyze(save).requests;
+  assert.strictEqual(r.quota, 40);
+  assert.strictEqual(r.maxed, true);
+  assert.strictEqual(r.receivedToday, 4);
+});

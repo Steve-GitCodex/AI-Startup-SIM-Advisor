@@ -104,6 +104,6 @@
       <table class="data"><thead><tr><th>GPU</th><th>Count</th><th>CU</th><th>VRAM (GB)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
-  ns.renderPanels = { summaryHtml, dataHtml, architectureHtml, precisionHtml, hardwareHtml, tierBar };
+  ns.renderPanels = { summaryHtml, dataHtml, architectureHtml, precisionHtml, hardwareHtml, tierBar, kpi };
   if (typeof module !== "undefined") module.exports = ns.renderPanels;
 })(globalThis);
