@@ -40,8 +40,8 @@ function savedBounds() {
 
 function defaultBounds() {
   const area = screen.getPrimaryDisplay().workArea;
-  const width = 560;
-  const height = Math.min(900, area.height - 40);
+  const width = 430;
+  const height = Math.min(680, area.height - 40);
   return { width, height, x: area.x + area.width - width - 20, y: area.y + 20 };
 }
 
@@ -85,7 +85,7 @@ async function createWindow() {
   await ensureServer();
   win = new BrowserWindow({
     ...(savedBounds() || defaultBounds()),
-    minWidth: 380, minHeight: 300, title: "Training Advisor", backgroundColor: "#0f1115",
+    minWidth: 340, minHeight: 260, title: "Training Advisor", backgroundColor: "#0f1115",
     alwaysOnTop: true, opacity: OPACITY_STEPS[opacityIndex],
     webPreferences: { contextIsolation: true, sandbox: true },
   });
