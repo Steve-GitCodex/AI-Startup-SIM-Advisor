@@ -9,6 +9,7 @@ const { createBubble } = require("./bubble.js");
 const ADVISOR_URL = "http://localhost:47615/?overlay=1";
 const SERVER_SCRIPT = path.join(__dirname, "..", "advisor-server.ps1");
 const BACKGROUND_FLAG = "--background";
+const ICON = path.join(__dirname, "icon.ico");
 const OPACITY_STEPS = [1, 0.95, 0.85];
 const SHORTCUTS = { toggle: "Control+Shift+A", opacity: "Control+Shift+O", clickThrough: "Control+Shift+C" };
 const dataFile = (name) => path.join(app.getPath("userData"), name);
@@ -134,7 +135,7 @@ function createPanel() {
   panel = new BrowserWindow({
     ...(savedBounds() || defaultBounds()),
     minWidth: 340, minHeight: 260, title: "Training Advisor", backgroundColor: "#0f1115",
-    alwaysOnTop: true, show: false, opacity: OPACITY_STEPS[opacityIndex],
+    alwaysOnTop: true, show: false, opacity: OPACITY_STEPS[opacityIndex], icon: ICON,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   panel.setMenu(panelMenu());
@@ -167,6 +168,7 @@ async function start() {
   watchGame(onGameChange);
 }
 
+app.setAppUserModelId("AISS.TrainingAdvisor");
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { if (bubble) { bubble.show(); showPanel(); } });
