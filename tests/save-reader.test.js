@@ -1,10 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const fs = require("node:fs");
-const path = require("node:path");
 const saveReader = require("../save-reader.js");
-
-const fixture = () => new Uint8Array(fs.readFileSync(path.join(__dirname, "fixtures", "save_0.dat")));
+const { fixtureBytes: fixture } = require("./helpers.js");
 const near = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
 
 test("decrypts fixture", async () => {

@@ -1,0 +1,38 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const optimizer = require("../optimizer.js");
+const { loadInventory } = require("./helpers.js");
+
+test("recommends feasible LLM 8B that beats the last run's own settings", async () => {
+  const inv = await loadInventory();
+  const result = optimizer.recommend(inv, { type: "LLM", targetParamsB: 8.2 });
+  assert.strictEqual(result.feasible, true);
+  assert.ok(result.projection.FailureChance <= 0.05);
+  const lastRun = optimizer.evaluate(inv, { type: "LLM", targetParamsB: 8.2 }, {
+    epochs: 10, batchSize: 32, learningRate: 0.001, parameters: inv.lastRun.parameters,
+  });
+  assert.ok(optimizer.score(result.projection) >= optimizer.score(lastRun));
+  assert.strictEqual(result.alternatives.length, 3);
+});
+
+test("infeasible giant model", async () => {
+  const inv = await loadInventory();
+  const result = optimizer.recommend(inv, { type: "LLM", targetParamsB: 500 });
+  assert.strictEqual(result.feasible, false);
+  assert.ok(result.projection);
+  assert.strictEqual(result.projection.HasEnoughVram, false);
+});
+
+test("respects maxFailure", async () => {
+  const inv = await loadInventory();
+  const result = optimizer.recommend(inv, { type: "Vision", targetParamsB: 12, maxFailure: 0.01 });
+  if (result.feasible) {
+    assert.ok(result.projection.FailureChance <= 0.01);
+    for (const alt of result.alternatives) assert.ok(alt.projection.FailureChance <= 0.01);
+  }
+});
+
+test("rejects unsupported types", async () => {
+  const inv = await loadInventory();
+  assert.throws(() => optimizer.recommend(inv, { type: "EdgeAI", targetParamsB: 1 }), /unsupported type/);
+});

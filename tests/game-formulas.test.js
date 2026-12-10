@@ -5,15 +5,11 @@ const path = require("node:path");
 const formulas = require("../game-formulas.js");
 const rf = require("../resource-factor.js");
 const calibration = require("../calibration.js");
-const saveReader = require("../save-reader.js");
+const { loadInventory } = require("./helpers.js");
 
 const relClose = (actual, expected, tol, label) => {
   const err = Math.abs(expected) > 1e-4 ? Math.abs(actual - expected) / Math.abs(expected) : Math.abs(actual - expected);
   assert.ok(err <= tol, `${label}: ${actual} vs ${expected} (err ${err})`);
-};
-const loadInventory = async () => {
-  const bytes = new Uint8Array(fs.readFileSync(path.join(__dirname, "fixtures", "save_0.dat")));
-  return saveReader.extractInventory(await saveReader.decryptSave(bytes));
 };
 
 test("best LR table", () => {
