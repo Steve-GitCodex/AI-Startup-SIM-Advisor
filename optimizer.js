@@ -5,6 +5,7 @@
   const rf = load("resourceFactor", "./resource-factor.js");
   const calibration = load("calibration", "./calibration.js");
   const sizing = load("modelSizing", "./model-sizing.js");
+  const researchEffects = load("research", "./research.js");
   const modelTypes = load("modelTypes", "./model-types.js");
   const architectures = load("architectures", "./architectures.js");
 
@@ -76,17 +77,20 @@
     const data = settings.data || dataFor(inventory, request.type);
     const tuning = cal || calibration.forType(inventory, request.type);
     const research = tuning.type === request.type ? tuning : calibration.NEUTRAL;
+    const profile = formulas.tuningProfile(request.type);
     const input = {
       ...data, epochs: settings.epochs, batchSize: settings.batchSize, learningRate: settings.learningRate,
       modelParamsB: request.targetParamsB, allocatedCu: inventory.totalCu, totalVramGb: inventory.totalVramGb,
-      gpuCount: Math.max(1, inventory.gpus.length), interconnectEfficiency: formulas.INTERCONNECT,
+      gpuCount: Math.max(1, inventory.gpus.length), interconnectEfficiency: researchEffects.multiGpuEfficiency(inventory.research),
       resourceFactor: rf.resourceFactor(request.type, settings.parameters), domainType: modelTypes.get(request.type).trainingDomain,
       coolingQuality: inventory.cooling.quality, stabilityBonus: inventory.cooling.stabilityBonus,
-      optimizerEfficiency: research.optimizerEfficiency, optimizerStability: research.optimizerStability,
+      ...profile,
+      optimizerEfficiency: profile.optimizerEfficiency * research.optimizerEfficiency, optimizerStability: profile.optimizerStability * research.optimizerStability,
       regularization: settings.parameters.Regularization ?? 0.15, validationSplit: settings.parameters["Validation Split"] ?? 0.1,
     };
     const arch = architectures.withShape(settings.architecture || defaultArchitecture(inventory, request), shapeOf(request));
-    const shaped = architectures.applyTo(formulas.project(input), arch, inventory.totalVramGb);
+    const designed = architectures.applyTo(formulas.project(input), arch, inventory.totalVramGb);
+    const shaped = researchEffects.applyResearch(designed, researchEffects.modifiers(request.type, inventory.research, arch.id), inventory.totalVramGb);
     const projection = calibration.apply(shaped, tuning, request.type, inventory.totalVramGb);
     const ip = formulas.PRECISION[precisionOf(request, inventory)].ip;
     return { ...projection, BaseIpGain: projection.BaseIpGain * ip, TotalIpGain: projection.TotalIpGain * ip, input };

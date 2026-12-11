@@ -5,6 +5,7 @@ const path = require("node:path");
 const formulas = require("../game-formulas.js");
 const rf = require("../resource-factor.js");
 const calibration = require("../calibration.js");
+const research = require("../research.js");
 const { loadInventory } = require("./helpers.js");
 
 const relClose = (actual, expected, tol, label) => {
@@ -45,14 +46,17 @@ test("calibration reproduces the game's projection for the last run within 5%", 
   const input = {
     bronzeMb: game.BronzeMb, silverMb: game.SilverMb, goldMb: game.GoldMb, epochs: game.Epochs, batchSize: game.BatchSize,
     learningRate: game.LearningRateFactor, modelParamsB: game.ModelSizeB, allocatedCu: game.AllocatedCu,
-    gpuCount: calibration.gpusUsed(game.AllocatedCu, inv), interconnectEfficiency: formulas.INTERCONNECT,
+    gpuCount: calibration.gpusUsed(game.AllocatedCu, inv), interconnectEfficiency: require("../research.js").multiGpuEfficiency(inv.research),
     totalVramGb: game.RequiredVramGb / game.VramPressure, resourceFactor: rf.resourceFactor("LLM", inv.lastRun.parameters),
-    optimizerEfficiency: cal.optimizerEfficiency, optimizerStability: cal.optimizerStability, domainType: formulas.DOMAIN_TYPES.LLM,
+    ...formulas.tuningProfile("LLM"),
+    optimizerEfficiency: 1.06 * cal.optimizerEfficiency, optimizerStability: 1.06 * cal.optimizerStability, domainType: formulas.DOMAIN_TYPES.LLM,
   };
-  const calibrated = calibration.apply(formulas.projectRaw(input), cal, "LLM", input.totalVramGb);
+  const mods = research.modifiers("LLM", inv.research, inv.lastRun.architecture);
+  const calibrated = calibration.apply(research.applyResearch(formulas.projectRaw(input), mods, input.totalVramGb), cal, "LLM", input.totalVramGb);
   const got = { ...calibrated, TotalIpGain: calibrated.TotalIpGain * formulas.PRECISION[inv.lastRun.precision].ip };
   for (const f of ["InstabilityRisk", "OverfitRisk", "ConvergenceSpeed", "FailureChance", "QualityMultiplier", "TotalIpGain", "RequiredVramGb", "EstimatedSeconds"]) {
     relClose(got[f], game[f], 0.05, f);
   }
-  relClose(cal.optimizerStability, 1.06, 0.01, "research stability");
+  relClose(cal.optimizerStability, 1, 0.01, "stability is fully explained by the LLM tuning profile");
+  relClose(cal.optimizerEfficiency, 1, 0.01, "efficiency is fully explained by the LLM tuning profile");
 });

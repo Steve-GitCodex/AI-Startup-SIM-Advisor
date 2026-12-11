@@ -4,6 +4,7 @@
   const rf = root.AISS.resourceFactor || (typeof require !== "undefined" && require("./resource-factor.js"));
   const architectures = root.AISS.architectures || require("./architectures.js");
   const { vramPenalty } = architectures;
+  const research = root.AISS.research || require("./research.js");
   const modelTypes = root.AISS.modelTypes || (typeof require !== "undefined" && require("./model-types.js"));
 
   const SCALED_FIELDS = ["RequiredVramGb", "EstimatedSeconds", "TotalIpGain", "QualityMultiplier", "FinalLossEstimate"];
@@ -19,9 +20,10 @@
   function lastRunInput(lastRun, inventory) {
     const p = lastRun.projection;
     return {
+      ...formulas.tuningProfile(lastRun.type),
       bronzeMb: p.BronzeMb, silverMb: p.SilverMb, goldMb: p.GoldMb, epochs: p.Epochs, batchSize: p.BatchSize,
       learningRate: p.LearningRateFactor, modelParamsB: p.ModelSizeB, allocatedCu: p.AllocatedCu,
-      gpuCount: gpusUsed(p.AllocatedCu, inventory), interconnectEfficiency: formulas.INTERCONNECT,
+      gpuCount: gpusUsed(p.AllocatedCu, inventory), interconnectEfficiency: research.multiGpuEfficiency(inventory.research),
       totalVramGb: p.VramPressure > 0 ? p.RequiredVramGb / p.VramPressure : inventory.totalVramGb,
       resourceFactor: rf.resourceFactor(lastRun.type, lastRun.parameters),
       domainType: (modelTypes.TYPES[lastRun.type] || modelTypes.TYPES.LLM).trainingDomain,
@@ -37,7 +39,7 @@
     const core = formulas.projectRaw(input);
     const optimizerEfficiency = finite(core.ExtractionFactor) ? game.ExtractionFactor / core.ExtractionFactor : 1;
     const optimizerStability = finite(game.InstabilityRisk) && finite(core.InstabilityRisk) ? core.InstabilityRisk / game.InstabilityRisk : 1;
-    const tuned = formulas.projectRaw({ ...input, optimizerEfficiency, optimizerStability });
+    const tuned = formulas.projectRaw({ ...input, optimizerEfficiency: input.optimizerEfficiency * optimizerEfficiency, optimizerStability: input.optimizerStability * optimizerStability });
     const ratios = {};
     for (const f of SCALED_FIELDS) ratios[f] = finite(tuned[f]) && finite(game[f]) ? game[f] / tuned[f] : 1;
     ratios.TotalIpGain /= (formulas.PRECISION[lastRun.precision] || formulas.PRECISION.Float16).ip;
@@ -47,6 +49,12 @@
     ratios.FinalLossEstimate *= Math.sqrt(arch.ip);
     ratios.EstimatedSeconds /= arch.time;
     ratios.RequiredVramGb /= arch.vram;
+    const mods = research.modifiers(lastRun.type, inventory.research, lastRun.architecture);
+    ratios.TotalIpGain /= mods.ip;
+    ratios.QualityMultiplier /= mods.ip;
+    ratios.FinalLossEstimate *= Math.sqrt(mods.ip);
+    ratios.EstimatedSeconds /= mods.time;
+    ratios.RequiredVramGb /= mods.vram;
     return { type: lastRun.type, optimizerEfficiency, optimizerStability, ratios, source: "last-run" };
   }
 

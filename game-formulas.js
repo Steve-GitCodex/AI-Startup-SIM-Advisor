@@ -11,8 +11,8 @@
   const MB_PER_GB = 1024;
 
   const ASSUMPTIONS = [
-    "Research bonuses (optimizer efficiency/stability from unlocked research) are not applied; the game may show slightly better numbers.",
-    "The architecture preset (e.g. PAPER_ALEXNET) bonus is only included through calibration to your last run of the same type.",
+    "Each model type's optimizer profile and the IP/time/VRAM bonuses from unlocked research are applied, and multi-GPU speed follows your NVLink research (80% with none, up to 95%), all decoded from the game. A few later-game research items couldn't be identified yet.",
+    "Architecture presets and the depth/width sliders are applied; the depth slider changes time and the width slider changes VRAM by up to ±10%.",
     "Depth/Width are picked to hit your target size; the game's size readout may differ by ~1%.",
     "Per-run stat steps are ignored (treated as neutral).",
   ];
@@ -159,7 +159,14 @@
     return p;
   }
 
-  const INTERCONNECT = 0.9;
+  const DEFAULT_TUNING = { optimizerEfficiency: 1.06, optimizerStability: 1.06, timeMultiplier: 0.92, vramMultiplier: 0.72 };
+  const TUNING_PROFILES = {
+    Speech: { optimizerEfficiency: 0.98, optimizerStability: 1.08, timeMultiplier: 1, vramMultiplier: 0.78 },
+    ImageGen: { optimizerEfficiency: 1.08, optimizerStability: 1.04, timeMultiplier: 1.15, vramMultiplier: 0.72 },
+    Edge: { optimizerEfficiency: 0.88, optimizerStability: 1.05, timeMultiplier: 1.12, vramMultiplier: 0.58 },
+    RL: { optimizerEfficiency: 0.96, optimizerStability: 1.15, timeMultiplier: 1.08, vramMultiplier: 1 },
+  };
+  const tuningProfile = (type) => TUNING_PROFILES[type] || DEFAULT_TUNING;
 
   const PRECISION = {
     FourBit: { label: "4-bit / Low VRAM", ip: 0.7, servingVram: 1 },
@@ -172,6 +179,6 @@
     return { cu: Math.pow(ratio, 0.9) * 75, vramGb: Math.max(0.4, ratio * 48 * PRECISION[precision].servingVram) };
   }
 
-  ns.formulas = { INTERCONNECT, project, projectRaw, bestLearningRate, averagePotency, foundationIp, deploymentResources, clamp, clamp01, PRECISION, DOMAIN_TYPES, ASSUMPTIONS, CONFIG };
+  ns.formulas = { tuningProfile, project, projectRaw, bestLearningRate, averagePotency, foundationIp, deploymentResources, clamp, clamp01, PRECISION, DOMAIN_TYPES, ASSUMPTIONS, CONFIG };
   if (typeof module !== "undefined") module.exports = ns.formulas;
 })(globalThis);
