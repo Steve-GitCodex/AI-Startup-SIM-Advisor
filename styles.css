@@ -129,3 +129,5 @@ html { color-scheme: dark; scrollbar-color: #3a4150 transparent; scrollbar-width
 .svc-controls label { display: inline-flex; align-items: center; gap: 6px; }
 .svc-plans { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .svc-controls input[type="number"] { width: 4.5em; }
+input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; accent-color: var(--accent); }
+.svc-controls label { color: var(--text); }
