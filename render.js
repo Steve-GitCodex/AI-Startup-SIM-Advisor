@@ -86,17 +86,32 @@
     return `<h3>What to do next</h3><ol class="actions">${items}</ol>`;
   }
 
+  function gameCheckHtml(tunedToGame) {
+    const status = tunedToGame
+      ? `<p class="good small">Tuned to the forecast you entered. <button type="button" class="linkish" data-action="reset-forecast">Undo</button></p>` : "";
+    return `${status}<details class="fold"${tunedToGame ? "" : " open"}><summary>Game shows different numbers?</summary>
+      <p class="muted small">Type the game's Live Forecast for these exact settings and the advisor tunes itself to match.</p>
+      <form id="forecast-form" class="forecast-form">
+        <label>VRAM (GB)<input name="vram" type="number" step="0.1" min="0"></label>
+        <label>Time<input name="time" placeholder="21:15:10"></label>
+        <label>Expected IP<input name="ip" type="number" step="1" min="0"></label>
+        <label>Failure %<input name="failure" type="number" step="1" min="0" max="100"></label>
+        <button class="button" type="submit">Tune</button>
+      </form></details>`;
+  }
+
   function planHtml(request, result, inventory, findings) {
     if (result.locked) return `${verdictHtml(request, result)}<div class="panel-box">${findingsHtml(findings)}</div>`;
-    const calibration = result.projection.calibrated
+    const tunedToGame = Boolean(inventory.forecastCalibration && inventory.forecastCalibration[request.type]);
+    const calibration = tunedToGame ? "" : result.projection.calibrated
       ? "Tuned to your last run of this model type."
       : "Not tuned yet (no previous run of this type in this playthrough), so the game may show somewhat different numbers.";
     return `${verdictHtml(request, result)}<div class="columns">
         <div class="panel-box"><h3>Set these in the AI Lab</h3><table class="kv">${rowsHtml(labSettings(request.type, result))}</table></div>
         <div class="panel-box"><h3>The game's forecast should read</h3><table class="kv">${rowsHtml(forecast(result, inventory))}</table>
-          <p class="muted small">${calibration}</p></div>
+          <p class="muted small">${calibration}</p>${gameCheckHtml(tunedToGame)}</div>
       </div><div class="panel-box">${findingsHtml(findings)}</div>${alternativesHtml(result)}`;
   }
-  ns.render = { gameClock, labSettings, forecast, planHtml, findingsHtml, rowsHtml, escapeHtml, fmt, pct, smart, sizeLabel };
+  ns.render = { GAME_SECONDS_PER_SECOND, gameClock, labSettings, forecast, planHtml, findingsHtml, rowsHtml, escapeHtml, fmt, pct, smart, sizeLabel };
   if (typeof module !== "undefined") module.exports = ns.render;
 })(globalThis);

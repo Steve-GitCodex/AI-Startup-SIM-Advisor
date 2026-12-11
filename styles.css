@@ -131,3 +131,5 @@ html { color-scheme: dark; scrollbar-color: #3a4150 transparent; scrollbar-width
 .svc-controls input[type="number"] { width: 4.5em; }
 input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; accent-color: var(--accent); }
 .svc-controls label { color: var(--text); }
+.forecast-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px 8px; align-items: end; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }

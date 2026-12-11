@@ -57,10 +57,31 @@
     for (const [f, r] of Object.entries(calibration.ratios)) out[f] = projection[f] * r;
     out.VramPressure = totalVramGb > 0 ? Math.min(1, out.RequiredVramGb / totalVramGb) : 1;
     out.HasEnoughVram = totalVramGb >= out.RequiredVramGb;
-    out.FailureChance = Math.min(1, Math.max(0, projection.FailureChance - vramPenalty(projection.VramPressure) + vramPenalty(out.VramPressure)));
+    out.FailureChance = Math.min(1, Math.max(0, projection.FailureChance - vramPenalty(projection.VramPressure) + vramPenalty(out.VramPressure) + (calibration.failureDelta || 0)));
     return out;
   }
 
-  ns.calibration = { fromLastRun, apply, gpusUsed, NEUTRAL };
+  function fromForecast(type, raw, game) {
+    const ratio = (g, r) => (finite(g) && finite(r) ? g / r : 1);
+    const vramRatio = ratio(game.vramGb, raw.RequiredVramGb);
+    const pressure = Math.min(1, raw.VramPressure * vramRatio);
+    const expectedFailure = raw.FailureChance - vramPenalty(raw.VramPressure) + vramPenalty(pressure);
+    return {
+      type, optimizerEfficiency: 1, optimizerStability: 1, source: "game-forecast",
+      ratios: {
+        RequiredVramGb: vramRatio,
+        EstimatedSeconds: ratio(game.seconds, raw.EstimatedSeconds),
+        TotalIpGain: ratio(game.ip, raw.TotalIpGain),
+      },
+      failureDelta: Number.isFinite(game.failure) ? game.failure - expectedFailure : 0,
+    };
+  }
+
+  function forType(inventory, type) {
+    const manual = inventory.forecastCalibration && inventory.forecastCalibration[type];
+    return manual || fromLastRun(inventory.lastRun, inventory);
+  }
+
+  ns.calibration = { fromLastRun, fromForecast, forType, apply, gpusUsed, NEUTRAL };
   if (typeof module !== "undefined") module.exports = ns.calibration;
 })(globalThis);

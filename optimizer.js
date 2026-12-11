@@ -22,7 +22,7 @@
   }
 
   function bestPrecision(options) {
-    return (options.find((o) => o.keepsTraining) || options.find((o) => o.fits) || options[options.length - 1]).precision;
+    return (options.find((o) => o.keepsTraining) || options[options.length - 1]).precision;
   }
 
   function withPrecision(projection, from, to) {
@@ -62,9 +62,19 @@
     return inventory.lastRun && inventory.lastRun.type === type ? { ...inventory.lastRun.parameters } : {};
   }
 
+  const shapes = new Map();
+  function shapeOf(request) {
+    const key = `${request.type}:${request.targetParamsB}`;
+    if (!shapes.has(key)) {
+      const design = sizing.balancedArchitecture(request.type, request.targetParamsB);
+      shapes.set(key, architectures.shapeMultipliers(design.depthPercent, design.widthPercent));
+    }
+    return shapes.get(key);
+  }
+
   function evaluate(inventory, request, settings, cal) {
     const data = settings.data || dataFor(inventory, request.type);
-    const tuning = cal || calibration.fromLastRun(inventory.lastRun, inventory);
+    const tuning = cal || calibration.forType(inventory, request.type);
     const research = tuning.type === request.type ? tuning : calibration.NEUTRAL;
     const input = {
       ...data, epochs: settings.epochs, batchSize: settings.batchSize, learningRate: settings.learningRate,
@@ -75,7 +85,8 @@
       optimizerEfficiency: research.optimizerEfficiency, optimizerStability: research.optimizerStability,
       regularization: settings.parameters.Regularization ?? 0.15, validationSplit: settings.parameters["Validation Split"] ?? 0.1,
     };
-    const shaped = architectures.applyTo(formulas.project(input), settings.architecture || defaultArchitecture(inventory, request), inventory.totalVramGb);
+    const arch = architectures.withShape(settings.architecture || defaultArchitecture(inventory, request), shapeOf(request));
+    const shaped = architectures.applyTo(formulas.project(input), arch, inventory.totalVramGb);
     const projection = calibration.apply(shaped, tuning, request.type, inventory.totalVramGb);
     const ip = formulas.PRECISION[precisionOf(request, inventory)].ip;
     return { ...projection, BaseIpGain: projection.BaseIpGain * ip, TotalIpGain: projection.TotalIpGain * ip, input };
@@ -100,7 +111,7 @@
   function recommend(inventory, rawRequest) {
     const request = { ...rawRequest, precision: precisionOf(rawRequest, inventory) };
     const maxFailure = request.maxFailure ?? DEFAULT_MAX_FAILURE;
-    const cal = calibration.fromLastRun(inventory.lastRun, inventory);
+    const cal = calibration.forType(inventory, request.type);
     const options = architectureOptions(inventory, request);
     const locked = options.length === 0;
     const evaluated = (locked ? [architectures.NEUTRAL] : options).flatMap((a) => candidates(inventory, request, a)).map((settings) => ({ settings, projection: evaluate(inventory, request, settings, cal) }));

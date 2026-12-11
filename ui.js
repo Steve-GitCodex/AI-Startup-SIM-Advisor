@@ -1,5 +1,6 @@
 (function (root) {
-  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices } = root.AISS;
+  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices, calibration } = root.AISS;
+  const FORECAST_KEY = "aiss-advisor-forecast-calibration";
   const SERVICES_KEY = "aiss-advisor-services";
   const TAB_KEY = "aiss-advisor-tab";
   const EXTRA_NOTES = [
@@ -21,12 +22,45 @@
   function showSave(save, label, isNewPlaythrough) {
     inventory = saveReader.extractInventory(save);
     moneyView = money.analyze(save);
+    inventory.forecastCalibration = storedForecasts();
     serviceSetup = servicePlanner.readSetup(save, inventory.installed);
     serviceOptions = savedServiceOptions() || servicePlanner.defaultOptions(serviceSetup);
     $("save-status").textContent = label;
     if (isNewPlaythrough) preselectFromLastRun(); else fillArchitectures();
     $("request").hidden = false;
     $("main").hidden = false;
+    runRecommendation();
+  }
+
+  function storedForecasts() {
+    try { return JSON.parse(localStorage.getItem(FORECAST_KEY)) || {}; } catch { return {}; }
+  }
+
+  function parseClock(text) {
+    const parts = String(text || "").trim().split(":").map(Number);
+    if (!parts.length || parts.some((n) => !Number.isFinite(n))) return NaN;
+    return parts.reduce((t, n) => t * 60 + n, 0) / render.GAME_SECONDS_PER_SECOND;
+  }
+
+  function saveForecast(form) {
+    const { request, result } = lastView;
+    const raw = optimizer.evaluate(inventory, { ...request, precision: result.precision }, result.settings, calibration.NEUTRAL);
+    const game = {
+      vramGb: Number(form.elements.vram.value), seconds: parseClock(form.elements.time.value), ip: Number(form.elements.ip.value),
+      failure: form.elements.failure.value === "" ? NaN : Number(form.elements.failure.value) / 100,
+    };
+    const all = storedForecasts();
+    all[request.type] = calibration.fromForecast(request.type, raw, game);
+    localStorage.setItem(FORECAST_KEY, JSON.stringify(all));
+    inventory.forecastCalibration = all;
+    runRecommendation();
+  }
+
+  function resetForecast() {
+    const all = storedForecasts();
+    delete all[lastView.request.type];
+    localStorage.setItem(FORECAST_KEY, JSON.stringify(all));
+    inventory.forecastCalibration = all;
     runRecommendation();
   }
 
@@ -142,6 +176,8 @@
         renderTab();
       });
     }
+    $("panel").addEventListener("submit", (e) => { if (e.target.id === "forecast-form") { e.preventDefault(); saveForecast(e.target); } });
+    $("panel").addEventListener("click", (e) => { if (e.target.dataset.action === "reset-forecast") resetForecast(); });
     $("panel").addEventListener("change", (e) => { if (e.target.form && e.target.form.id === "svc-form") readServiceForm(e.target.form); });
     $("request").addEventListener("submit", (e) => { e.preventDefault(); runRecommendation(); });
     let typing = null;

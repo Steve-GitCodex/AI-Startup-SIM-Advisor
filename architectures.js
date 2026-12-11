@@ -74,6 +74,9 @@
 
   const NEUTRAL = { id: null, name: "None", ip: 1, time: 1, vram: 1 };
   const { clamp } = root.AISS.formulas || require("./game-formulas.js");
+  const ARCHITECTURE_PRESSURE_RISK = 0.35;
+  const shapeMultipliers = (depthPercent, widthPercent) => ({ time: 0.9 + 0.2 * clamp(depthPercent / 100, 0, 1), vram: 0.9 + 0.2 * clamp(widthPercent / 100, 0, 1) });
+  const withShape = (arch, shape) => ({ ...arch, time: arch.time * shape.time, vram: arch.vram * shape.vram });
   const vramPenalty = (pressure) => 1.25 * Math.max(0, pressure - 0.88);
 
   const byId = (id) => CATALOG.find((a) => a.id === id) || null;
@@ -96,10 +99,10 @@
       RequiredVramGb: requiredVramGb,
       VramPressure: pressure,
       HasEnoughVram: totalVramGb >= requiredVramGb,
-      FailureChance: clamp(projection.FailureChance - vramPenalty(projection.VramPressure) + vramPenalty(pressure), 0, 1),
+      FailureChance: clamp(projection.FailureChance + ARCHITECTURE_PRESSURE_RISK * Math.max(0, pressure - projection.VramPressure), 0, 1),
     };
   }
 
-  ns.architectures = { CATALOG, NEUTRAL, byId, forType, available, applyTo, multipliers, vramPenalty };
+  ns.architectures = { CATALOG, NEUTRAL, byId, forType, available, applyTo, multipliers, vramPenalty, shapeMultipliers, withShape };
   if (typeof module !== "undefined") module.exports = ns.architectures;
 })(globalThis);
