@@ -1,5 +1,6 @@
 (function (root) {
-  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney } = root.AISS;
+  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices } = root.AISS;
+  const SERVICES_KEY = "aiss-advisor-services";
   const TAB_KEY = "aiss-advisor-tab";
   const EXTRA_NOTES = [
     "Cooling isn't read from the save yet; set it under Advanced (1 = normal).",
@@ -12,17 +13,35 @@
   const decoded = new Map();
   let inventory = null;
   let moneyView = null;
+  let serviceSetup = null;
+  let serviceOptions = null;
   let currentSlot = null;
   let manualFile = false;
 
   function showSave(save, label, isNewPlaythrough) {
     inventory = saveReader.extractInventory(save);
     moneyView = money.analyze(save);
+    serviceSetup = servicePlanner.readSetup(save, inventory.installed);
+    serviceOptions = savedServiceOptions() || servicePlanner.defaultOptions(serviceSetup);
     $("save-status").textContent = label;
     if (isNewPlaythrough) preselectFromLastRun(); else fillArchitectures();
     $("request").hidden = false;
     $("main").hidden = false;
     runRecommendation();
+  }
+
+  function savedServiceOptions() {
+    try { return JSON.parse(localStorage.getItem(SERVICES_KEY)); } catch { return null; }
+  }
+
+  function readServiceForm(form) {
+    serviceOptions = {
+      plans: [...form.querySelectorAll('input[name="plan"]:checked')].map((i) => Number(i.value)),
+      share: form.elements.share.checked,
+      reservePct: Number(form.elements.reserve.value) || 0,
+    };
+    localStorage.setItem(SERVICES_KEY, JSON.stringify(serviceOptions));
+    renderTab();
   }
 
   function showError(err) {
@@ -66,6 +85,7 @@
     if (tab === "precision") return renderPanels.precisionHtml(result, inventory);
     if (tab === "hardware") return renderPanels.hardwareHtml(inventory);
     if (tab === "money") return renderMoney.moneyHtml(moneyView);
+    if (tab === "services") return renderServices.servicesHtml(serviceSetup && servicePlanner.planServices(serviceSetup, serviceOptions));
     if (tab === "about") return `<div class="panel-box"><h3>How the numbers are made</h3><ul>${formulas.ASSUMPTIONS.concat(EXTRA_NOTES).map((a) => `<li>${render.escapeHtml(a)}</li>`).join("")}</ul></div>`;
     return render.planHtml(request, result, inventory, findings);
   }
@@ -122,6 +142,7 @@
         renderTab();
       });
     }
+    $("panel").addEventListener("change", (e) => { if (e.target.form && e.target.form.id === "svc-form") readServiceForm(e.target.form); });
     $("request").addEventListener("submit", (e) => { e.preventDefault(); runRecommendation(); });
     let typing = null;
     $("request").addEventListener("input", (e) => {
