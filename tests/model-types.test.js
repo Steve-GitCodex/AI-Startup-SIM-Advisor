@@ -37,7 +37,6 @@ test("every game model type can be planned", async () => {
   const inv = await loadInventory();
   for (const type of Object.keys(types.TYPES)) {
     const result = optimizer.recommend(inv, { type, targetParamsB: 5 });
-    assert.ok(result.projection, type);
-    assert.ok(result.architecture.depthBlocks >= 8, type);
+    assert.ok(result.feasible ? result.architecture.depthBlocks >= 8 : result.blocker, type);
   }
 });

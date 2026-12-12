@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const formulas = require("../game-formulas.js");
 const rf = require("../resource-factor.js");
-const calibration = require("../calibration.js");
+const architectures = require("../architectures.js");
 const research = require("../research.js");
 const { loadInventory } = require("./helpers.js");
 
@@ -39,24 +39,24 @@ test("LLM context length 128000 hits the resource cap", () => {
   assert.ok(rf.resourceFactor("LLM", { "Context Length": 8192, "Instruction Weight": 0.5, "Reasoning Bias": 30 }) < 1);
 });
 
-test("calibration reproduces the game's projection for the last run within 5%", async () => {
+test("the full pipeline reproduces the game's forecast for the save's last run", async () => {
   const inv = await loadInventory();
-  const cal = calibration.fromLastRun(inv.lastRun, inv);
-  const game = inv.lastRun.projection;
+  const run = inv.lastRun;
+  const game = run.projection;
   const input = {
+    ...formulas.tuningProfile(run.type), labSteps: true, domainType: formulas.DOMAIN_TYPES[run.type],
     bronzeMb: game.BronzeMb, silverMb: game.SilverMb, goldMb: game.GoldMb, epochs: game.Epochs, batchSize: game.BatchSize,
     learningRate: game.LearningRateFactor, modelParamsB: game.ModelSizeB, allocatedCu: game.AllocatedCu,
-    gpuCount: calibration.gpusUsed(game.AllocatedCu, inv), interconnectEfficiency: require("../research.js").multiGpuEfficiency(inv.research),
-    totalVramGb: game.RequiredVramGb / game.VramPressure, resourceFactor: rf.resourceFactor("LLM", inv.lastRun.parameters),
-    ...formulas.tuningProfile("LLM"),
-    optimizerEfficiency: 1.06 * cal.optimizerEfficiency, optimizerStability: 1.06 * cal.optimizerStability, domainType: formulas.DOMAIN_TYPES.LLM,
+    totalVramGb: game.RequiredVramGb / game.VramPressure, resourceFactor: rf.resourceFactor(run.type, run.parameters),
+    regularization: run.parameters.Regularization, validationSplit: run.parameters["Validation Split"],
   };
-  const mods = research.modifiers("LLM", inv.research, inv.lastRun.architecture);
-  const calibrated = calibration.apply(research.applyResearch(formulas.projectRaw(input), mods, input.totalVramGb), cal, "LLM", input.totalVramGb);
-  const got = { ...calibrated, TotalIpGain: calibrated.TotalIpGain * formulas.PRECISION[inv.lastRun.precision].ip };
-  for (const f of ["InstabilityRisk", "OverfitRisk", "ConvergenceSpeed", "FailureChance", "QualityMultiplier", "TotalIpGain", "RequiredVramGb", "EstimatedSeconds"]) {
-    relClose(got[f], game[f], 0.05, f);
-  }
-  relClose(cal.optimizerStability, 1, 0.01, "stability is fully explained by the LLM tuning profile");
-  relClose(cal.optimizerEfficiency, 1, 0.01, "efficiency is fully explained by the LLM tuning profile");
+  const shape = architectures.shapeMultipliers(run.depth, run.width);
+  const arch = architectures.withShape(architectures.byId(run.architecture) || architectures.NEUTRAL, shape);
+  const designed = architectures.applyTo(formulas.projectRaw(input), arch, input.totalVramGb);
+  const got = research.applyResearch(designed, research.modifiers(run.type, inv.research, run.architecture), input.totalVramGb);
+  const ip = formulas.PRECISION[run.precision].ip;
+  relClose(got.TotalIpGain * ip, game.TotalIpGain, 1e-3, "TotalIpGain");
+  relClose(got.BaseIpGain * ip, game.BaseIpGain, 1e-3, "BaseIpGain");
+  for (const f of ["InstabilityRisk", "OverfitRisk", "ConvergenceSpeed", "FailureChance", "FinalLossEstimate"]) relClose(got[f], game[f], 1e-3, f);
+  relClose(got.RequiredVramGb, game.RequiredVramGb, 0.03, "RequiredVramGb");
 });

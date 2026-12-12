@@ -1,12 +1,7 @@
 (function (root) {
-  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices, calibration } = root.AISS;
-  const FORECAST_KEY = "aiss-advisor-forecast-calibration";
+  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices, gameVersion } = root.AISS;
   const SERVICES_KEY = "aiss-advisor-services";
   const TAB_KEY = "aiss-advisor-tab";
-  const EXTRA_NOTES = [
-    "Cooling isn't read from the save yet; set it under Advanced (1 = normal).",
-    "Image Generation can use your Vision data at 60%; Edge AI can use all of it.",
-  ];
   let activeTab = location.hash.slice(1) || localStorage.getItem(TAB_KEY) || "plan";
   let lastView = null;
   const $ = (id) => document.getElementById(id);
@@ -22,45 +17,13 @@
   function showSave(save, label, isNewPlaythrough) {
     inventory = saveReader.extractInventory(save);
     moneyView = money.analyze(save);
-    inventory.forecastCalibration = storedForecasts();
     serviceSetup = servicePlanner.readSetup(save, inventory.installed);
     serviceOptions = savedServiceOptions() || servicePlanner.defaultOptions(serviceSetup);
     $("save-status").textContent = label;
+    $("version-warning").innerHTML = gameVersion.warningHtml(gameVersion.check(save));
     if (isNewPlaythrough) preselectFromLastRun(); else fillArchitectures();
     $("request").hidden = false;
     $("main").hidden = false;
-    runRecommendation();
-  }
-
-  function storedForecasts() {
-    try { return JSON.parse(localStorage.getItem(FORECAST_KEY)) || {}; } catch { return {}; }
-  }
-
-  function parseClock(text) {
-    const parts = String(text || "").trim().split(":").map(Number);
-    if (!parts.length || parts.some((n) => !Number.isFinite(n))) return NaN;
-    return parts.reduce((t, n) => t * 60 + n, 0) / render.GAME_SECONDS_PER_SECOND;
-  }
-
-  function saveForecast(form) {
-    const { request, result } = lastView;
-    const raw = optimizer.evaluate(inventory, { ...request, precision: result.precision }, result.settings, calibration.NEUTRAL);
-    const game = {
-      vramGb: Number(form.elements.vram.value), seconds: parseClock(form.elements.time.value), ip: Number(form.elements.ip.value),
-      failure: form.elements.failure.value === "" ? NaN : Number(form.elements.failure.value) / 100,
-    };
-    const all = storedForecasts();
-    all[request.type] = calibration.fromForecast(request.type, raw, game);
-    localStorage.setItem(FORECAST_KEY, JSON.stringify(all));
-    inventory.forecastCalibration = all;
-    runRecommendation();
-  }
-
-  function resetForecast() {
-    const all = storedForecasts();
-    delete all[lastView.request.type];
-    localStorage.setItem(FORECAST_KEY, JSON.stringify(all));
-    inventory.forecastCalibration = all;
     runRecommendation();
   }
 
@@ -100,27 +63,36 @@
     form.elements.architecture.value = [...form.elements.architecture.options].some((o) => o.value === previous && !o.disabled) ? previous : "Auto";
   }
 
+  function showHardwareEstimate(hw) {
+    if (!hw) return;
+    const fields = $("request").elements;
+    fields.cuPct.placeholder = `From your save: ${render.fmt(hw.cuPct)}`;
+    fields.availableCu.placeholder = `Estimated: ${render.fmt(hw.estimate.cu)}`;
+    fields.availableVramGb.placeholder = `Estimated: ${render.fmt(hw.estimate.vramGb)}`;
+  }
+
   function runRecommendation() {
     const form = new FormData($("request"));
-    inventory.cooling.quality = Number(form.get("cooling")) || 1;
     const request = {
       type: form.get("type"), precision: form.get("precision"), architectureId: form.get("architecture"),
-      targetParamsB: Math.max(0.1, Number(form.get("size")) || 1), maxFailure: (Number(form.get("maxFailure")) || 5) / 100,
+      targetParamsB: Number(form.get("size")) > 0 ? Number(form.get("size")) : null, maxFailure: (Number(form.get("maxFailure")) || 5) / 100,
+      cuPct: Number(form.get("cuPct")) || null, availableCu: Number(form.get("availableCu")) || null, availableVramGb: Number(form.get("availableVramGb")) || null,
     };
     const result = optimizer.recommend(inventory, request);
+    showHardwareEstimate(result.hardware);
     lastView = { request, result, findings: diagnosis.diagnose(inventory, request, result) };
-    $("summary").innerHTML = renderPanels.summaryHtml(inventory, request.type);
+    $("summary").innerHTML = renderPanels.summaryHtml(inventory, result);
     renderTab();
   }
 
   function tabHtml(tab, { request, result, findings }) {
-    if (tab === "data") return renderPanels.dataHtml(inventory, request.type);
+    if (tab === "data") return renderPanels.dataHtml(inventory, request.type, result);
     if (tab === "architecture") return renderPanels.architectureHtml(request.type, result, inventory);
-    if (tab === "precision") return renderPanels.precisionHtml(result, inventory);
-    if (tab === "hardware") return renderPanels.hardwareHtml(inventory);
+    if (tab === "precision") return renderPanels.precisionHtml(result);
+    if (tab === "hardware") return renderPanels.hardwareHtml(inventory, result);
     if (tab === "money") return renderMoney.moneyHtml(moneyView);
     if (tab === "services") return renderServices.servicesHtml(serviceSetup && servicePlanner.planServices(serviceSetup, serviceOptions));
-    if (tab === "about") return `<div class="panel-box"><h3>How the numbers are made</h3><ul>${formulas.ASSUMPTIONS.concat(EXTRA_NOTES).map((a) => `<li>${render.escapeHtml(a)}</li>`).join("")}</ul></div>`;
+    if (tab === "about") return `<div class="panel-box"><h3>How the numbers are made</h3><ul>${formulas.ASSUMPTIONS.map((a) => `<li>${render.escapeHtml(a)}</li>`).join("")}</ul></div>`;
     return render.planHtml(request, result, inventory, findings);
   }
 
@@ -176,8 +148,6 @@
         renderTab();
       });
     }
-    $("panel").addEventListener("submit", (e) => { if (e.target.id === "forecast-form") { e.preventDefault(); saveForecast(e.target); } });
-    $("panel").addEventListener("click", (e) => { if (e.target.dataset.action === "reset-forecast") resetForecast(); });
     $("panel").addEventListener("change", (e) => { if (e.target.form && e.target.form.id === "svc-form") readServiceForm(e.target.form); });
     $("request").addEventListener("submit", (e) => { e.preventDefault(); runRecommendation(); });
     let typing = null;

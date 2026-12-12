@@ -34,8 +34,23 @@ function serverUp() {
 
 async function ensureServer() {
   if (await serverUp()) return;
-  spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", SERVER_SCRIPT], { detached: true, stdio: "ignore", windowsHide: true }).unref();
-  for (let i = 0; i < 20 && !(await serverUp()); i++) await new Promise((r) => setTimeout(r, 250));
+  spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", SERVER_SCRIPT], { stdio: "ignore", windowsHide: true }).unref();
+  for (let i = 0; i < 60 && !(await serverUp()); i++) await new Promise((r) => setTimeout(r, 250));
+}
+
+let healing = false;
+let pageFailed = false;
+
+async function healPanel() {
+  if (healing || !panel || panel.isDestroyed()) return;
+  healing = true;
+  try {
+    const wasUp = await serverUp();
+    if (!wasUp) await ensureServer();
+    if ((!wasUp || pageFailed) && (await serverUp())) panel.loadURL(ADVISOR_URL).catch(() => {});
+  } finally {
+    healing = false;
+  }
 }
 
 function savedBounds() {
@@ -56,6 +71,7 @@ function defaultBounds() {
 }
 
 function showPanel() {
+  healPanel();
   panel.showInactive();
   panel.setAlwaysOnTop(true, "screen-saver");
   bubble.raise();
@@ -155,14 +171,19 @@ function createPanel() {
   });
   panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   panel.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("http://localhost:47615/")) e.preventDefault(); });
-  panel.webContents.on("did-finish-load", () => { panel.webContents.insertCSS(HINT_CSS); showHint(); });
+  panel.webContents.on("did-finish-load", () => { pageFailed = false; panel.webContents.insertCSS(HINT_CSS); showHint(); });
+  panel.webContents.on("did-fail-load", (e, code, desc, url, isMainFrame) => {
+    if (!isMainFrame) return;
+    pageFailed = true;
+    setTimeout(healPanel, 2000);
+  });
   panel.on("close", (e) => {
     fs.writeFileSync(dataFile("window.json"), JSON.stringify(panel.getBounds()));
     if (quitting) return;
     e.preventDefault();
     hidePanel();
   });
-  return panel.loadURL(ADVISOR_URL);
+  return panel.loadURL(ADVISOR_URL).catch(() => {});
 }
 
 function enableAutostartOnce() {
@@ -191,6 +212,7 @@ async function start() {
   for (const [name, key] of Object.entries(SHORTCUTS)) globalShortcut.register(key, ACTIONS[name]);
   if (!startedInBackground) { bubble.show(); showPanel(); }
   watchGame(onGameChange);
+  setInterval(healPanel, 30000);
 }
 
 app.setAppUserModelId("AISS.TrainingAdvisor");

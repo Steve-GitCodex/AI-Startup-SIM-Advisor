@@ -11,12 +11,12 @@ test("giant model is blocked by VRAM with the shortfall", async () => {
   const findings = diagnoseFor(inv, { type: "LLM", targetParamsB: 500 });
   const vram = findings.find((f) => f.kind === "vram" && f.severity === "blocker");
   assert.ok(vram, JSON.stringify(findings));
-  assert.ok(vram.amount > 0);
+  assert.match(vram.message, /needs at least [\d.,]+ GB of VRAM/);
 });
 
 test("no data in the domain is a data blocker", async () => {
   const inv = await loadInventory();
-  inv.datasets.text = { bronzeMb: 0, silverMb: 0, goldMb: 0 };
+  inv.packs = inv.packs.filter((p) => p.domain !== "text");
   const findings = diagnoseFor(inv, { type: "LLM", targetParamsB: 8.2 });
   assert.ok(findings.some((f) => f.kind === "data" && f.severity === "blocker"), JSON.stringify(findings));
 });

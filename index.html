@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Training Advisor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232563eb'/%3E%3Cpath d='M4 11l3-4 2 2 3-5' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="overlay.css">
   <script>if (new URLSearchParams(location.search).has("overlay")) document.documentElement.classList.add("overlay");</script>
@@ -24,7 +25,7 @@
     <form id="request" class="card sidebar" hidden>
       <h2>Plan a model</h2>
       <label>Model type<select name="type"></select></label>
-      <label>Target size (billions of parameters)<input name="size" type="number" min="0.1" step="0.1" value="30"></label>
+      <label>Model size (billions of parameters)<input name="size" type="number" min="0.1" step="0.1" placeholder="Auto: best for your hardware"></label>
       <label>Model architecture<select name="architecture"></select></label>
       <label>Deployment precision
         <select name="precision">
@@ -37,16 +38,19 @@
       <details class="fold">
         <summary>Advanced</summary>
         <label>Max failure risk (%)<input name="maxFailure" type="number" min="0.5" max="50" step="0.5" value="5"></label>
-        <label>Cooling quality (1 = normal)<input name="cooling" type="number" min="0.5" max="3" step="0.1" value="1"></label>
+        <label>AI Lab compute slider (%)<input name="cuPct" type="number" min="1" max="100" step="1" placeholder="From your save"></label>
+        <label>AI Lab Available Compute (CU)<input name="availableCu" type="number" min="1" step="1" placeholder="Estimated"></label>
+        <label>AI Lab Available VRAM (GB)<input name="availableVramGb" type="number" min="1" step="1" placeholder="Estimated"></label>
       </details>
       <p class="muted small">Results update as you change anything.</p>
     </form>
 
     <main id="main" hidden>
-      <section id="summary" class="kpis"></section>
+      <section id="version-warning"></section>
+      <section id="summary" class="chips"></section>
       <nav class="tabs" role="tablist">
         <button type="button" data-tab="plan" class="active">Plan</button>
-        <button type="button" data-tab="data">Data quality</button>
+        <button type="button" data-tab="data">Data</button>
         <button type="button" data-tab="architecture">Architecture</button>
         <button type="button" data-tab="precision">Precision</button>
         <button type="button" data-tab="hardware">Hardware</button>
@@ -66,7 +70,8 @@
   <script src="resource-factor.js"></script>
   <script src="model-sizing.js"></script>
   <script src="research.js"></script>
-  <script src="calibration.js"></script>
+  <script src="ai-lab.js"></script>
+  <script src="lab-inputs.js"></script>
   <script src="optimizer.js"></script>
   <script src="diagnosis.js"></script>
   <script src="data-quality.js"></script>
@@ -77,6 +82,7 @@
   <script src="render-money.js"></script>
   <script src="service-planner.js"></script>
   <script src="render-services.js"></script>
+  <script src="game-version.js"></script>
   <script src="ui.js"></script>
 </body>
 </html>

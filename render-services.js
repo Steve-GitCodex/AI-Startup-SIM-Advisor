@@ -31,8 +31,10 @@
   }
 
   function rowHtml(row) {
-    return `<tr><td>${escapeHtml(row.type)}</td><td>${row.plans.map((p) => p.name).join(", ")}</td><td>${modelCell(row)}</td>
-      <td>${escapeHtml(PRECISION[row.precision].label)}</td><td>${row.fits ? res(row.cu, row.vramGb) : "–"}</td><td>${statusCell(row)}</td></tr>`;
+    const cost = row.fits ? ` · serves on ${res(row.cu, row.vramGb)}` : "";
+    return `<li class="svc-row"><div><b>${escapeHtml(row.type)}</b> <span class="muted">· ${row.plans.map((p) => p.name).join(", ")}</span></div>
+      <div class="small">${modelCell(row)} · ${escapeHtml(PRECISION[row.precision].label)}${cost}</div>
+      <div class="small">${statusCell(row)}</div></li>`;
   }
 
   function planVerdictHtml(view) {
@@ -53,9 +55,8 @@
       <p class="small">Pick the plans you want live. Each plan needs a model at least its minimum size; a shared model is loaded once and serves every plan it's assigned to.
       New models start at 4-bit and are upgraded while the training reserve still fits.</p>
       ${controlsHtml(view.options)}${planVerdictHtml(view)}
-      <table class="data"><thead><tr><th>Type</th><th>Plans</th><th>Model</th><th>Precision</th><th>Serving cost</th><th>What to do</th></tr></thead>
-      <tbody>${view.rows.map(rowHtml).join("")}</tbody></table>
-      <p class="small muted">Serving cost barely grows with subscribers: one copy of a model handles hundreds of people online at once. Sharing is a game loophole; it may change in an update.</p></div>`;
+      <ul class="svc-rows">${view.rows.map(rowHtml).join("")}</ul>
+      <p class="small muted">Serving cost barely grows with subscribers: one copy of a model handles hundreds of people online at once. Sharing works because the game charges a shared model once; a future update could change that.</p></div>`;
   }
 
   ns.renderServices = { servicesHtml };

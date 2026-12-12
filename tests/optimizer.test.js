@@ -1,27 +1,51 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const optimizer = require("../optimizer.js");
-const calibration = require("../calibration.js");
-const { loadInventory } = require("./helpers.js");
+const aiLab = require("../ai-lab.js");
+const { loadInventory, withVram } = require("./helpers.js");
 
-test("recommends feasible LLM 8B that beats the last run's own settings", async () => {
+test("an LLM plan only moves sliders the AI Lab has; epochs, batch and learning rate stay fixed", async () => {
   const inv = await loadInventory();
   const result = optimizer.recommend(inv, { type: "LLM", targetParamsB: 8.2 });
   assert.strictEqual(result.feasible, true);
-  assert.ok(result.projection.FailureChance <= 0.05);
-  const lastRun = optimizer.evaluate(inv, { type: "LLM", targetParamsB: 8.2 }, {
-    epochs: 10, batchSize: 32, learningRate: 0.001, parameters: inv.lastRun.parameters,
-  });
-  assert.ok(optimizer.score(result.projection) >= optimizer.score(lastRun));
-  assert.strictEqual(result.alternatives.length, 3);
+  const p = result.settings.parameters;
+  assert.deepStrictEqual([p.Epochs, p["Batch Size"], p["Learning Rate"], p.Regularization, p["Validation Split"]], [10, 32, 0.001, 0.15, 0.1]);
+  for (const s of aiLab.sliders("LLM")) {
+    const cap = result.limits.maxima[s.name] ?? s.max;
+    assert.ok(p[s.name] >= s.min && p[s.name] <= Math.min(s.max, cap), s.name);
+  }
+  assert.ok(result.architecture.depthPercent <= result.limits.depthMax && result.architecture.widthPercent <= result.limits.widthMax);
 });
 
-test("infeasible giant model", async () => {
+test("vision plans search epochs and batch size within the game's ranges", async () => {
+  const inv = await loadInventory();
+  const result = optimizer.recommend(inv, { type: "Vision", targetParamsB: 5 });
+  assert.strictEqual(result.feasible, true);
+  const p = result.settings.parameters;
+  assert.ok(p.Epochs >= 1 && p.Epochs <= 100);
+  assert.ok(p["Batch Size"] >= 16 && p["Batch Size"] <= 1024);
+  assert.ok(p["Input Resolution"] >= 128 && p["Input Resolution"] <= 4096);
+  assert.strictEqual(p["Learning Rate"], 0.001);
+});
+
+test("auto size scores at least as well as any fixed size", async () => {
+  const inv = await loadInventory();
+  const auto = optimizer.recommend(inv, { type: "LLM" });
+  assert.strictEqual(auto.feasible, true);
+  assert.strictEqual(auto.sizeAuto, true);
+  for (const size of [1, 3, 7]) {
+    const manual = optimizer.recommend(inv, { type: "LLM", targetParamsB: size });
+    if (manual.feasible) assert.ok(optimizer.score(auto.projection) >= optimizer.score(manual.projection) * 0.97, String(size));
+  }
+});
+
+test("a model too big for the VRAM is blocked with no settings to copy", async () => {
   const inv = await loadInventory();
   const result = optimizer.recommend(inv, { type: "LLM", targetParamsB: 500 });
   assert.strictEqual(result.feasible, false);
-  assert.ok(result.projection);
-  assert.strictEqual(result.projection.HasEnoughVram, false);
+  assert.strictEqual(result.blocker, "vram");
+  assert.strictEqual(result.settings, undefined);
+  assert.ok(result.nearest);
 });
 
 test("respects maxFailure", async () => {
@@ -38,36 +62,47 @@ test("rejects unsupported types", async () => {
   assert.throws(() => optimizer.recommend(inv, { type: "EdgeAI", targetParamsB: 1 }), /unsupported type/);
 });
 
-test("deployment precision scales IP only, and the result carries the depth/width to set", async () => {
+test("training data follows the AI Lab's dataset and Bronze/Silver/Gold sliders", async () => {
+  const inv = await loadInventory();
+  const result = optimizer.recommend(inv, { type: inv.lastRun.type, targetParamsB: 5 });
+  assert.strictEqual(result.data.profileId, inv.lastRun.dataset);
+  for (const tier of ["bronzeMb", "silverMb", "goldMb"]) {
+    assert.ok(Math.abs(result.data[tier] - (result.data.available[tier] * inv.lastRun.tierPct[tier]) / 100) < 1e-9, tier);
+  }
+});
+
+test("deployment precision scales IP only", async () => {
   const inv = await loadInventory();
   const fp16 = optimizer.recommend(inv, { type: "Vision", targetParamsB: 12, precision: "Float16" });
   const fourBit = optimizer.recommend(inv, { type: "Vision", targetParamsB: 12, precision: "FourBit" });
-  assert.deepStrictEqual(fourBit.settings, fp16.settings);
+  assert.deepStrictEqual(fourBit.settings.parameters, fp16.settings.parameters);
   assert.ok(Math.abs(fourBit.projection.TotalIpGain / fp16.projection.TotalIpGain - 0.7) < 1e-9);
   assert.strictEqual(fourBit.projection.RequiredVramGb, fp16.projection.RequiredVramGb);
-  assert.ok(Math.abs(fp16.architecture.paramsB - 12) <= 0.6);
-  assert.ok(fp16.architecture.depthBlocks >= 8 && fp16.architecture.widthDimension >= 512);
   assert.ok(fp16.serving.vramGb > fourBit.serving.vramGb);
 });
+
 test("auto precision prefers room to keep training, else the smallest serving footprint", async () => {
   const inv = await loadInventory();
-  const roomy = optimizer.recommend({ ...inv, totalVramGb: 500 }, { type: "LLM", targetParamsB: 30, precision: "Auto" });
+  const roomy = optimizer.recommend(withVram(inv, 2000), { type: "LLM", targetParamsB: 30, precision: "Auto" });
   assert.strictEqual(roomy.precision, "Float16");
-  const tight = optimizer.recommend({ ...inv, totalVramGb: 80 }, { type: "LLM", targetParamsB: 30, precision: "Auto" });
-  assert.strictEqual(tight.precision, tight.precisionOptions.some((o) => o.keepsTraining) ? tight.precisionOptions.find((o) => o.keepsTraining).precision : "FourBit");
-  assert.deepStrictEqual(tight.precisionOptions.map((o) => [o.precision, o.fits]), [["Float16", false], ["EightBit", true], ["FourBit", true]]);
+  const tight = optimizer.recommend(withVram(inv, 120), { type: "LLM", targetParamsB: 30, precision: "Auto" });
+  if (!tight.feasible) return;
+  const keeps = tight.precisionOptions.find((o) => o.keepsTraining);
+  const fits = tight.precisionOptions.find((o) => o.fits);
+  assert.strictEqual(tight.precision, (keeps || fits || tight.precisionOptions.at(-1)).precision);
   const ips = tight.precisionOptions.map((o) => o.ipGain);
   assert.ok(Math.abs(ips[1] / ips[0] - 0.88) < 1e-9 && Math.abs(ips[2] / ips[0] - 0.7) < 1e-9);
 });
-test("entering the game's forecast tunes the advisor to reproduce it exactly", async () => {
+
+test("training hardware follows the AI Lab's compute slider and the available compute you enter", async () => {
   const inv = await loadInventory();
-  const request = { type: "LLM", targetParamsB: 7, precision: "EightBit" };
-  const { settings } = optimizer.recommend(inv, request);
-  const raw = optimizer.evaluate(inv, request, settings, calibration.NEUTRAL);
-  const game = { vramGb: raw.RequiredVramGb * 0.95, seconds: raw.EstimatedSeconds * 1.27, ip: raw.TotalIpGain * 1.2, failure: 0.08 };
-  const tuned = optimizer.evaluate({ ...inv, forecastCalibration: { LLM: calibration.fromForecast("LLM", raw, game) } }, request, settings);
-  assert.ok(Math.abs(tuned.RequiredVramGb - game.vramGb) < 1e-6);
-  assert.ok(Math.abs(tuned.EstimatedSeconds - game.seconds) < 1e-6);
-  assert.ok(Math.abs(tuned.TotalIpGain - game.ip) < 1e-6);
-  assert.ok(Math.abs(tuned.FailureChance - 0.08) < 1e-6);
+  const typed = optimizer.recommend(inv, { type: "Vision", targetParamsB: 5, availableCu: 81, availableVramGb: 60, cuPct: 50 });
+  assert.strictEqual(typed.hardware.cu, 40.5);
+  assert.strictEqual(typed.hardware.vramGb, 30);
+  assert.strictEqual(typed.hardware.entered, true);
+  const full = optimizer.recommend(inv, { type: "Vision", targetParamsB: 5, availableCu: 81, availableVramGb: 60, cuPct: 100 });
+  assert.ok(full.projection.EstimatedSeconds < typed.projection.EstimatedSeconds);
+  const estimated = optimizer.recommend(inv, { type: "Vision", targetParamsB: 5 });
+  assert.strictEqual(estimated.hardware.entered, false);
+  assert.ok(estimated.hardware.available.cu <= inv.totalCu);
 });

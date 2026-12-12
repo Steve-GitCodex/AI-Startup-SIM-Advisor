@@ -37,25 +37,34 @@
     return Math.min(MAX_REQUESTS, Math.max(1, base + fromIp + fromMethods));
   }
 
-  function mining(save) {
-    const coins = (save.MiningCoinStates || []).filter((c) => COINS[c.CoinId]).map((c) => {
-      const def = COINS[c.CoinId];
-      return {
-        id: c.CoinId, ...def, cu: c.AllocatedComputeUnits || 0, held: c.HeldAmount || 0,
-        avgPrice: c.AverageAcquisitionPrice || 0,
-        heldValue: (c.HeldAmount || 0) * (c.AverageAcquisitionPrice || def.basePrice),
-        sellAt: def.basePrice * SELL_TARGET,
-      };
-    });
-    const cu = coins.reduce((t, c) => t + c.cu, 0);
-    const currentMultiplier = cu > 0 ? coins.reduce((t, c) => t + c.cu * c.multiplier, 0) / cu : 0;
-    const best = { id: BEST_COIN, ...COINS[BEST_COIN] };
-    const gainIfBest = cu > 0 ? best.multiplier / currentMultiplier - 1 : 0;
-    const yesterday = (save.HomeMorningBrief && save.HomeMorningBrief.MinedCoinValue) || 0;
+  const IDLE_CYCLE_RESEARCH = "TECH_SCHEDULING_IDLE_CYCLES";
+
+  function coinState(c) {
+    const def = COINS[c.CoinId];
+    const held = c.HeldAmount || 0;
     return {
-      active: cu > 0, cu, coins, best, currentMultiplier, gainIfBest, yesterday,
+      id: c.CoinId, ...def, cu: Math.max(0, c.AllocatedComputeUnits || 0),
+      share: c.AllocatedShare >= 0 ? Math.min(1, c.AllocatedShare) : null,
+      held, avgPrice: c.AverageAcquisitionPrice || 0,
+      heldValue: held * (c.AverageAcquisitionPrice || def.basePrice), sellAt: def.basePrice * SELL_TARGET,
+    };
+  }
+
+  function mining(save) {
+    const states = (save.MiningCoinStates || []).filter((c) => COINS[c.CoinId]).map(coinState);
+    const selectedId = COINS[save.MiningCoinId] ? save.MiningCoinId : BEST_COIN;
+    const selected = states.find((c) => c.id === selectedId) || coinState({ CoinId: selectedId });
+    const best = { id: BEST_COIN, ...COINS[BEST_COIN] };
+    const gainIfBest = selected.cu > 0 ? best.multiplier / selected.multiplier - 1 : 0;
+    const yesterday = (save.HomeMorningBrief && save.HomeMorningBrief.MinedCoinValue) || 0;
+    const holdings = states.filter((c) => c.held > 0 || c.id === selectedId);
+    return {
+      active: selected.cu > 0, cu: selected.cu, share: selected.share, selected, best, gainIfBest,
+      coins: holdings, yesterday, today: save.DailyMinedCoinValue || 0,
       projectedDaily: yesterday * (1 + gainIfBest),
-      heldValue: coins.reduce((t, c) => t + c.heldValue, 0),
+      heldValue: holdings.reduce((t, c) => t + c.heldValue, 0),
+      yields: Boolean(save.MiningYieldsCompute),
+      canYield: (save.UnlockedResearchIds || []).includes(IDLE_CYCLE_RESEARCH),
     };
   }
 

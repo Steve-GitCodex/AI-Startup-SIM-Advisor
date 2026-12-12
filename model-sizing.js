@@ -30,10 +30,12 @@
     return Math.round(clamp(raw, 0.03, 2000) * 10) / 10;
   }
 
-  function balancedArchitecture(type, targetParamsB) {
+  function balancedArchitecture(type, targetParamsB, caps = {}) {
+    const depthMax = caps.depthMax ?? 100;
+    const widthMax = caps.widthMax ?? 100;
     let best = null;
-    for (let depth = 0; depth <= 100; depth += PERCENT_STEP) {
-      for (let width = 0; width <= 100; width += PERCENT_STEP) {
+    for (let depth = 0; depth <= depthMax; depth += PERCENT_STEP) {
+      for (let width = 0; width <= widthMax; width += PERCENT_STEP) {
         const size = paramsB(type, depth, width);
         const cost = Math.abs(size - targetParamsB) / targetParamsB + IMBALANCE_WEIGHT * Math.abs(depth - width);
         if (!best || cost < best.cost) best = { cost, depth, width, size };
@@ -45,6 +47,8 @@
     };
   }
 
-  ns.modelSizing = { depthBlocks, widthDimension, paramsB, balancedArchitecture };
+  const largestParamsB = (type, caps = {}) => paramsB(type, caps.depthMax ?? 100, caps.widthMax ?? 100);
+
+  ns.modelSizing = { depthBlocks, widthDimension, paramsB, balancedArchitecture, largestParamsB };
   if (typeof module !== "undefined") module.exports = ns.modelSizing;
 })(globalThis);

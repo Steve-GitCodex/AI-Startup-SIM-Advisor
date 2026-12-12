@@ -33,21 +33,31 @@ test("daily request quota caps at 40", () => {
   assert.strictEqual(money.requestQuota(3, 400), 16);
 });
 
-test("mining recommends the coin with the best multiplier and sizes the gain", () => {
-  const m = money.analyze(save).mining;
-  assert.strictEqual(m.best.id, "RVN");
-  near(m.currentMultiplier, (0.72 + 1.05 + 1.18 + 0.82) / 4, 1e-9);
-  near(m.gainIfBest, 1.18 / m.currentMultiplier - 1, 1e-9);
+test("mining reads the coin and CU set in the mining app", () => {
+  const m = money.analyze({ ...save, MiningCoinId: "ETC" }).mining;
+  assert.strictEqual(m.selected.id, "ETC");
+  assert.strictEqual(m.cu, 600);
+  near(m.gainIfBest, 1.18 / 1.05 - 1, 1e-9);
   near(m.projectedDaily, 1880 * (1 + m.gainIfBest), 1e-6);
   const rvn = m.coins.find((c) => c.id === "RVN");
   near(rvn.heldValue, 3000, 1e-6);
   near(rvn.sellAt, 0.032 * 1.5, 1e-9);
 });
 
+test("mining on the best coin needs no switch", () => {
+  const m = money.analyze({ ...save, MiningCoinId: "RVN" }).mining;
+  assert.strictEqual(m.gainIfBest, 0);
+});
+
 test("mining with nothing allocated reports idle", () => {
   const m = money.analyze({ MiningCoinStates: [] }).mining;
   assert.strictEqual(m.active, false);
   assert.strictEqual(m.gainIfBest, 0);
+});
+
+test("the yield switch is only offered after Idle Cycle Scheduling", () => {
+  assert.strictEqual(money.analyze(save).mining.canYield, false);
+  assert.strictEqual(money.analyze({ ...save, UnlockedResearchIds: ["TECH_SCHEDULING_IDLE_CYCLES"] }).mining.canYield, true);
 });
 
 test("service quality is the weakest of stability, compute and VRAM", () => {

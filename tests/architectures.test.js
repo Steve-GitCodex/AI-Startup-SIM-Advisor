@@ -39,7 +39,7 @@ test("auto architecture picks the best unlocked one; a forced choice is respecte
   const forced = optimizer.recommend(inv, { type: "Vision", targetParamsB: 5, architectureId: "PAPER_GOOGLENET" });
   assert.strictEqual(forced.architectureChoice.id, "PAPER_GOOGLENET");
   assert.ok(auto.projection.TotalIpGain > forced.projection.TotalIpGain);
-  assert.strictEqual(render.labSettings("Vision", auto)[0].label, "Model architecture");
+  assert.strictEqual(render.labSettings("Vision", auto)[0].label, "Architecture");
   assert.strictEqual(render.labSettings("Vision", auto)[0].value, "Vision Transformer");
 });
 
@@ -49,3 +49,16 @@ test("a type with no researched architecture is reported as locked", async () =>
   assert.strictEqual(result.feasible, false);
   assert.strictEqual(result.locked, true);
 });
+
+test("the architecture tab compares every researched architecture with its own best settings", async () => {
+  const { loadInventory } = require("./helpers.js");
+  const optimizer = require("../optimizer.js");
+  const panels = require("../render-panels.js");
+  const inv = await loadInventory();
+  const result = optimizer.recommend(inv, { type: "Vision" });
+  const ids = result.byArchitecture.map((c) => c.settings.architecture.id);
+  assert.strictEqual(new Set(ids).size, ids.length);
+  assert.strictEqual(ids[0], result.architectureChoice.id);
+  assert.match(panels.architectureHtml("Vision", result, inv), /Newer isn't always better/);
+});
+

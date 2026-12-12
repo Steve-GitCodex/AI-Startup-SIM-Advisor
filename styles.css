@@ -58,6 +58,10 @@ input, select { font: inherit; color: var(--text); background: var(--sunk); bord
 
 main { display: grid; gap: 12px; min-width: 0; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: baseline; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-size: 0.85rem; }
+.chip span { color: var(--muted); }
+.chip b { font-variant-numeric: tabular-nums; }
 .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; }
 .kpi span { font-size: 0.78rem; color: var(--muted); }
 .kpi b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
@@ -131,5 +135,8 @@ html { color-scheme: dark; scrollbar-color: #3a4150 transparent; scrollbar-width
 .svc-controls input[type="number"] { width: 4.5em; }
 input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; accent-color: var(--accent); }
 .svc-controls label { color: var(--text); }
-.forecast-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px 8px; align-items: end; }
-.linkish { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+table.bars th:nth-child(2) { text-align: left; }
+.svc-rows { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.svc-row { background: var(--sunk); border-radius: 8px; padding: 6px 10px; display: grid; gap: 2px; }
+table.data td .wrap { white-space: normal; }
+#version-warning:empty { display: none; }

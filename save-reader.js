@@ -49,14 +49,19 @@
 
   const sum = (gpus, field) => gpus.reduce((s, g) => s + g[field], 0);
 
-  function extractDatasets(save) {
+  function extractPacks(save) {
+    return (save.DatasetPacks || []).map((pack) => ({
+      profileId: pack.ProfileId || "",
+      domain: DATASET_DOMAINS[pack.LegacyDomain ?? DOMAIN_BY_PREFIX[String(pack.ProfileId || "").split(".")[0]]],
+      tier: TIER_BY_STAGE[pack.Stage],
+      mb: pack.AmountMb || 0,
+    })).filter((p) => p.domain && p.tier);
+  }
+
+  function extractDatasets(packs) {
     const datasets = {};
     for (const domain of Object.values(DATASET_DOMAINS)) datasets[domain] = { bronzeMb: 0, silverMb: 0, goldMb: 0 };
-    for (const pack of save.DatasetPacks || []) {
-      const domain = DATASET_DOMAINS[pack.LegacyDomain ?? DOMAIN_BY_PREFIX[String(pack.ProfileId || "").split(".")[0]]];
-      const tier = TIER_BY_STAGE[pack.Stage];
-      if (domain && tier) datasets[domain][tier] += pack.AmountMb || 0;
-    }
+    for (const p of packs) datasets[p.domain][p.tier] += p.mb;
     return datasets;
   }
 
@@ -65,7 +70,12 @@
     const names = lab.ParameterNames || [];
     const values = lab.ParameterValues || [];
     const parameters = Object.fromEntries(names.map((n, i) => [n, values[i]]));
-    return { type: lab.Type, precision: PRECISION_BY_MODE[lab.Quantization] || "FourBit", architecture: lab.Architecture || null, scale: lab.Scale, depth: lab.Depth, width: lab.Width, parameters, projection: lab.Projection || null };
+    const pct = (v) => (Number.isFinite(v) ? v : 100);
+    return {
+      type: lab.Type, precision: PRECISION_BY_MODE[lab.Quantization] || "FourBit", architecture: lab.Architecture || null,
+      scale: lab.Scale, depth: lab.Depth, width: lab.Width, parameters, projection: lab.Projection || null,
+      dataset: lab.Dataset || null, tierPct: { bronzeMb: pct(lab.Bronze), silverMb: pct(lab.Silver), goldMb: pct(lab.Gold) }, cuPct: pct(lab.Cu),
+    };
   }
 
   function extractInventory(save) {
@@ -73,6 +83,7 @@
     const gpus = all.filter((g) => g.installed);
     const spares = all.filter((g) => !g.installed);
     const services = save.Services || [];
+    const packs = extractPacks(save);
     const installed = { cu: sum(gpus, "cu"), vramGb: sum(gpus, "vramGb") };
     const reserved = { cu: services.reduce((t, x) => t + (x.reservedCu || 0), 0), vramGb: services.reduce((t, x) => t + (x.reservedVramGb || 0), 0) };
     return {
@@ -83,11 +94,20 @@
       totalVramGb: Math.max(0, installed.vramGb - reserved.vramGb),
       maxSingleVramGb: gpus.reduce((m, g) => Math.max(m, g.vramGb), 0),
       spareGpus: { count: spares.length, cu: sum(spares, "cu"), vramGb: sum(spares, "vramGb") },
-      datasets: extractDatasets(save),
+      datasets: extractDatasets(packs),
+      packs,
       research: save.UnlockedResearchIds || [],
       cooling: { quality: 1, stabilityBonus: 0 },
       lastRun: extractLastRun(save),
+      mining: extractMining(save),
     };
+  }
+
+  function extractMining(save) {
+    const state = (save.MiningCoinStates || []).find((c) => c.CoinId === save.MiningCoinId);
+    const cu = state ? Math.max(0, state.AllocatedComputeUnits || 0) : 0;
+    const earning = (save.DailyMinedCoinValue || 0) > 0 || ((save.HomeMorningBrief || {}).MinedCoinValue || 0) > 0;
+    return { coinId: save.MiningCoinId || null, cu, active: cu > 0 && earning, yields: Boolean(save.MiningYieldsCompute) };
   }
 
   ns.saveReader = { decryptSave, extractInventory, SaveError };

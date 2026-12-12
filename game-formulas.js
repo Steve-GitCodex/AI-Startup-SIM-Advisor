@@ -9,12 +9,19 @@
   const DOMAIN_TYPES = { Vision: 0, LLM: 1, Speech: 2, ImageGeneration: 3, EdgeAI: 4, ReinforcementLearning: 5, Multimodal: 6 };
   const FOUNDATION_DOMAIN_MULTIPLIER = [1.05, 1.0, 1.02, 1.08, 0.92, 0.95, 1.1];
   const MB_PER_GB = 1024;
+  const LAB_STEP_EFFECTS = [
+    { ip: 0.35, time: 0.23, vram: 0.18 }, { ip: 0.29, time: 0.19, vram: 0.12 }, { ip: 0.22, time: 0.14, vram: 0.09 },
+    { ip: 0.37, time: 0.22, vram: 0.21 }, { ip: 0, time: -0.09, vram: -0.18 }, { ip: 0.24, time: 0.03, vram: 0.12 },
+    { ip: 0.45, time: 0.38, vram: 0.41 },
+  ];
+  const NO_STEPS = { ip: 0, time: 0, vram: 0 };
 
   const ASSUMPTIONS = [
-    "Each model type's optimizer profile and the IP/time/VRAM bonuses from unlocked research are applied, and multi-GPU speed follows your NVLink research (80% with none, up to 95%), all decoded from the game. A few later-game research items couldn't be identified yet.",
-    "Architecture presets and the depth/width sliders are applied; the depth slider changes time and the width slider changes VRAM by up to ±10%.",
-    "Depth/Width are picked to hit your target size; the game's size readout may differ by ~1%.",
-    "Per-run stat steps are ignored (treated as neutral).",
+    "Forecasts use the game's own training formula, including the AI Lab's built-in per-type bonuses, each model type's optimizer profile, architecture and research multipliers, and multi-GPU speed from your NVLink research. They match the game's Live Forecast for the same settings.",
+    "Only the sliders the AI Lab offers are searched, within their real ranges and the caps the game puts on them for your GPU VRAM. Learning rate, regularization and validation split are fixed by the game.",
+    "Training hardware is the AI Lab's Available Compute and VRAM times its compute slider. The advisor estimates Available Compute as your GPUs minus services and mining; type the AI Lab's own numbers under Advanced for exact results.",
+    "Data comes from the dataset selected in the AI Lab, scaled by its Bronze, Silver and Gold sliders.",
+    "Mining advice reads the coin, CU and Yield switch set in your mining app.",
   ];
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -91,17 +98,18 @@
       (modelPotential * epochs) / (155.7 * Math.pow(gbFloor, 0.214) * potencyRatio) * (1 - 0.7 * regularization) * (0.8 * validationFactor + 0.2),
     );
     const generalization = clamp(1 - 0.45 * overfit + 0.08 * regularization, 0.25, 1.1);
-    const ipGain = potency * dataEffect * modelPotential * epochConvergence * lrEfficiency * generalization * costMultiplier * 100 * epochIpScale(gbFloor);
+    const steps = plan.stepEffects || NO_STEPS;
+    const ipGain = (1 + steps.ip) * potency * dataEffect * modelPotential * epochConvergence * lrEfficiency * generalization * costMultiplier * 100 * epochIpScale(gbFloor);
 
     const compute = effectiveCompute(hw.totalCu, hw.gpuCount, hw.interconnect);
     const timeSec = totalGb > 0 && compute > 0
-      ? (epochs * totalGb * params * costMultiplier * CONFIG.baseTimeFactor) / (Math.max(0.1, batchAccel) * compute)
+      ? (1 + steps.time) * (epochs * totalGb * params * costMultiplier * CONFIG.baseTimeFactor) / (Math.max(0.1, batchAccel) * compute)
       : 0;
-    const vramRequired = (1 - 0.4 * regularization) * params * CONFIG.optimizerVramGbPerB
+    const vramRequired = (1 + steps.vram) * ((1 - 0.4 * regularization) * params * CONFIG.optimizerVramGbPerB
       + params * CONFIG.modelVramGbPerB
       + modelPotential * (batch / CONFIG.batchReference) * vramMultiplier
       + 0.65 * Math.sqrt(params) * Math.max(0, vramMultiplier - 1)
-      + CONFIG.safetyBufferGb;
+      + CONFIG.safetyBufferGb);
 
     return { totalGb, potency, lrRisk, overfit, generalization, ipGain, timeSec, vramRequired, lrEfficiency, epochConvergence, vramAvailable: Math.max(0, hw.totalVram) };
   }
@@ -123,6 +131,7 @@
       regularization: input.regularization ?? 0.15, validationSplit: input.validationSplit ?? 0.1,
       domainCostMultiplier: clamp(Math.sqrt(rf) * (input.timeMultiplier ?? 1), 0.2, 8),
       domainVramMultiplier: clamp(rf * (input.vramMultiplier ?? 1), 0.2, 8),
+      stepEffects: input.labSteps ? LAB_STEP_EFFECTS[input.domainType ?? DOMAIN_TYPES.LLM] : NO_STEPS,
     };
     const hw = {
       totalCu: input.allocatedCu, gpuCount: Math.max(0, input.gpuCount ?? 1), totalVram: input.totalVramGb,

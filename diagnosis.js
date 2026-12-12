@@ -2,119 +2,130 @@
   const ns = (root.AISS = root.AISS || {});
   const load = (key, file) => root.AISS[key] || (typeof require !== "undefined" && require(file));
   const formulas = load("formulas", "./game-formulas.js");
-  const rf = load("resourceFactor", "./resource-factor.js");
   const optimizer = load("optimizer", "./optimizer.js");
   const modelTypes = load("modelTypes", "./model-types.js");
+  const sizing = load("modelSizing", "./model-sizing.js");
+  const aiLab = load("aiLab", "./ai-lab.js");
 
   const fmt = (v, digits = 0) => Number(v).toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
   const pct = (v) => `${fmt(v * 100, 1)}%`;
-  const minutes = (s) => (s >= 90 ? `${fmt(s / 60, 1)} min` : `${fmt(s)} s`);
+  const GAME_HOURS_PER_SECOND = 120 / 3600;
+  const OVERFIT_TARGET = 0.15;
+  const LONG_RUN_SECONDS = 600;
 
-  function lightestSettings(inventory, request) {
-    const parameters = rf.parameterOptions(request.type, {})[0];
-    return { epochs: 1, batchSize: 8, learningRate: 0.001, parameters };
+  const domainLabel = (type) => modelTypes.DOMAIN_LABELS[modelTypes.get(type).domain];
+
+  function lightest(request) {
+    const parameters = aiLab.labValues(request.type, Object.fromEntries(aiLab.sliders(request.type).map((p) => [p.name, p.name === "Synapse Pruning" ? p.max : p.min])));
+    return parameters;
   }
 
-  function largestFittingSize(inventory, request) {
+  function largestFittingSize(inventory, request, result) {
+    const settings = result.nearest.settings;
     let lo = 0.03;
-    let hi = request.targetParamsB;
-    for (let i = 0; i < 30; i++) {
+    let hi = Math.max(0.03, settings.shape.paramsB);
+    for (let i = 0; i < 24; i++) {
       const mid = (lo + hi) / 2;
-      const p = optimizer.evaluate(inventory, { ...request, targetParamsB: mid }, lightestSettings(inventory, request));
+      const shape = sizing.balancedArchitecture(request.type, mid);
+      const p = optimizer.evaluate(inventory, request, { ...settings, shape, parameters: lightest(request) });
       if (p.HasEnoughVram) lo = mid; else hi = mid;
     }
     return lo;
   }
 
-  function vramFinding(inventory, request) {
-    const p = optimizer.evaluate(inventory, request, lightestSettings(inventory, request));
-    if (p.HasEnoughVram) return null;
-    const short = p.RequiredVramGb - inventory.totalVramGb;
-    const fits = largestFittingSize(inventory, request);
+  function vramFinding(inventory, request, result) {
+    const hw = result.hardware;
+    const p = result.nearest.projection;
+    const fits = largestFittingSize(inventory, request, result);
+    const size = request.targetParamsB > 0 ? `A ${fmt(request.targetParamsB, 1)}B model` : "Even the smallest model";
     return {
-      kind: "vram", severity: "blocker", amount: short,
-      message: `A ${fmt(request.targetParamsB, 1)}B model needs at least ${fmt(p.RequiredVramGb)} GB VRAM; you have ${fmt(inventory.totalVramGb)} GB free (services hold ${fmt(inventory.reserved ? inventory.reserved.vramGb : 0)} GB). Add ~${fmt(Math.ceil(short))} GB of GPUs, or the largest size that fits today is ~${fmt(fits, 1)}B.`,
+      kind: "vram", severity: "blocker",
+      message: `${size} needs at least ${fmt(p.RequiredVramGb, 1)} GB of VRAM, but the AI Lab only gets ${fmt(hw.vramGb, 1)} GB. ${fits > 0.05 ? `The largest size that fits today is about ${fmt(fits, 1)}B.` : "Add GPUs or free some from services and mining."}`,
+    };
+  }
+
+  function failureFinding(result) {
+    const p = result.nearest.projection;
+    return {
+      kind: "failure", severity: "blocker",
+      message: `Every setting the AI Lab allows has at least ${pct(p.FailureChance)} failure chance, above your ${pct(result.maxFailure)} limit. Raise the limit under Advanced, or pick a smaller model.`,
     };
   }
 
   function extraSilverForOverfit(inventory, request, settings) {
-    const base = settings.data;
     for (let extra = 8; extra <= 1 << 16; extra *= 2) {
-      const data = { ...base, silverMb: base.silverMb + extra };
-      if (optimizer.evaluate(inventory, request, { ...settings, data }).OverfitRisk <= 0.15) return extra;
+      const data = { ...settings.data, silverMb: settings.data.silverMb + extra };
+      if (optimizer.evaluate(inventory, request, { ...settings, data }).OverfitRisk <= OVERFIT_TARGET) return extra;
     }
     return null;
   }
 
-  function dataFindings(inventory, request, result) {
-    const data = optimizer.dataFor(inventory, request.type);
-    const label = modelTypes.DOMAIN_LABELS[modelTypes.get(request.type).domain];
-    const total = data.bronzeMb + data.silverMb + data.goldMb;
-    if (total <= 0.001) {
-      return [{ kind: "data", severity: "blocker", amount: 0, message: `No ${label} data yet. Complete ${label} jobs by hand to collect training data.` }];
-    }
-    const out = [];
+  function overfitFinding(inventory, request, result) {
     const p = result.projection;
-    if (p.OverfitRisk > 0.15) {
-      const extra = extraSilverForOverfit(inventory, request, result.settings);
-      out.push({
-        kind: "data", severity: "improve", amount: extra ?? 0,
-        message: extra
-          ? `Overfit risk is ${pct(p.OverfitRisk)}. About ${fmt(extra)} MB more Silver ${label} data would bring it under 15% and unlock more epochs.`
-          : `Overfit risk is ${pct(p.OverfitRisk)}: this size needs far more ${label} data than you have.`,
-      });
-    }
-    const potency = formulas.averagePotency(data.bronzeMb, data.silverMb, data.goldMb);
-    if (potency < 300 && data.bronzeMb > 0) {
-      const refined = { ...data, bronzeMb: 0, silverMb: data.silverMb + data.bronzeMb };
-      const gain = optimizer.evaluate(inventory, request, { ...result.settings, data: refined }).TotalIpGain / p.TotalIpGain - 1;
-      out.push({
-        kind: "quality", severity: "improve", amount: gain,
-        message: `${fmt(data.bronzeMb / total * 100)}% of your ${label} data is still Bronze. Refining ${fmt(data.bronzeMb, 1)} MB Bronze to Silver would raise IP by ~${pct(gain)}.`,
-      });
-    }
-    return out;
+    if (p.OverfitRisk <= OVERFIT_TARGET) return null;
+    const extra = extraSilverForOverfit(inventory, request, result.settings);
+    const label = domainLabel(request.type);
+    return {
+      kind: "data", severity: "improve",
+      message: extra
+        ? `Overfit risk is ${pct(p.OverfitRisk)}. About ${fmt(extra)} MB more Silver ${label} data would bring it under 15%.`
+        : `Overfit risk is ${pct(p.OverfitRisk)}: this size needs far more ${label} data than you have.`,
+    };
   }
 
-  function computeFinding(inventory, result) {
+  function tierFinding(inventory, request, result) {
+    const d = result.data;
+    const unused = ["bronzeMb", "silverMb", "goldMb"].filter((t) => d.available && d.available[t] > 0 && d.tierPct[t] < 100);
+    if (!unused.length) return null;
+    const full = { ...d, ...Object.fromEntries(unused.map((t) => [t, d.available[t]])) };
+    const gain = optimizer.evaluate(inventory, request, { ...result.settings, data: full }).TotalIpGain / (result.projection.TotalIpGain / formulas.PRECISION[result.precision].ip) - 1;
+    if (!(gain > 0.01)) return null;
+    const names = unused.map((t) => t.replace("Mb", "")).join(" and ");
+    return { kind: "quality", severity: "improve", message: `You're using only part of your ${names} data. Setting those sliders to 100% in the AI Lab would add about ${pct(gain)} IP.` };
+  }
+
+  function refineFinding(inventory, request, result) {
+    const d = result.data;
+    const total = d.bronzeMb + d.silverMb + d.goldMb;
+    if (d.bronzeMb <= 0 || formulas.averagePotency(d.bronzeMb, d.silverMb, d.goldMb) >= 300) return null;
+    const refined = { ...d, bronzeMb: 0, silverMb: d.silverMb + d.bronzeMb };
+    const base = optimizer.evaluate(inventory, request, result.settings).TotalIpGain;
+    const gain = optimizer.evaluate(inventory, request, { ...result.settings, data: refined }).TotalIpGain / base - 1;
+    if (!(gain > 0.01)) return null;
+    return {
+      kind: "quality", severity: "improve",
+      message: `${fmt((d.bronzeMb / total) * 100)}% of this data is still Bronze. Refining ${fmt(d.bronzeMb, 1)} MB to Silver would raise IP by about ${pct(gain)}.`,
+    };
+  }
+
+  function computeFinding(result) {
     const t = result.projection.EstimatedSeconds;
-    if (t <= 600) return null;
-    return {
-      kind: "compute", severity: "improve", amount: inventory.totalCu,
-      message: `This run takes ~${minutes(t)} of real time (${fmt(t * 2 / 60, 1)} in-game hours). Doubling compute (+${fmt(inventory.totalCu)} CU) roughly halves it.`,
-    };
-  }
-
-  function stabilityFinding(inventory, request, result) {
-    const p = result.projection;
-    if (result.feasible && p.InstabilityRisk <= 0.1) return null;
-    const cooled = { ...inventory, cooling: { ...inventory.cooling, quality: inventory.cooling.quality + 0.5 } };
-    const better = optimizer.recommend(cooled, request).projection;
-    return {
-      kind: "cooling", severity: result.feasible ? "improve" : "blocker", amount: 0.5,
-      message: `${result.feasible ? "Instability is" : "Even the safest setup has"} ${pct(p.FailureChance)} failure chance. Better cooling (+0.5 quality) would allow a higher safe learning rate and cut it to ~${pct(better.FailureChance)}.`,
-    };
+    if (t <= LONG_RUN_SECONDS) return null;
+    return { kind: "compute", severity: "improve", message: `This run takes about ${fmt(t * GAME_HOURS_PER_SECOND, 1)} in-game hours. More GPUs for the AI Lab shorten it.` };
   }
 
   function spareGpuFinding(inventory) {
     const spare = inventory.spareGpus;
     if (!spare || spare.count === 0) return null;
     return {
-      kind: "spare-gpus", severity: "improve", amount: spare.cu,
-      message: `You own ${spare.count} GPUs (${fmt(spare.cu)} CU, ${fmt(spare.vramGb)} GB VRAM) that aren't installed in a rack, so training can't use them. Mount them in rack carriers to add that capacity.`,
+      kind: "spare-gpus", severity: "improve",
+      message: `${spare.count} GPU${spare.count === 1 ? " isn't" : "s aren't"} mounted in a rack (${fmt(spare.cu)} CU, ${fmt(spare.vramGb)} GB VRAM), so training can't use ${spare.count === 1 ? "it" : "them"}.`,
     };
   }
 
-  function diagnose(inventory, request, result) {
-    return [spareGpuFinding(inventory), ...bottlenecks(inventory, request, result)].filter(Boolean);
+  function blockerFinding(inventory, request, result) {
+    if (result.blocker === "no-data") {
+      return { kind: "data", severity: "blocker", message: `No ${domainLabel(request.type)} data yet. Collect some before training this model type.` };
+    }
+    if (result.blocker === "vram") return vramFinding(inventory, request, result);
+    if (result.blocker === "failure") return failureFinding(result);
+    return null;
   }
 
-  function bottlenecks(inventory, request, result) {
-    const data = dataFindings(inventory, request, result);
-    if (data.some((f) => f.severity === "blocker")) return data;
-    const vram = vramFinding(inventory, request);
-    if (vram) return [vram, ...data];
-    return [stabilityFinding(inventory, request, result), ...data, computeFinding(inventory, result)].filter(Boolean);
+  function diagnose(inventory, request, result) {
+    if (result.locked) return [];
+    if (!result.feasible) return [blockerFinding(inventory, request, result), spareGpuFinding(inventory)].filter(Boolean);
+    return [overfitFinding(inventory, request, result), tierFinding(inventory, request, result), refineFinding(inventory, request, result), computeFinding(result), spareGpuFinding(inventory)].filter(Boolean);
   }
 
   ns.diagnosis = { diagnose };

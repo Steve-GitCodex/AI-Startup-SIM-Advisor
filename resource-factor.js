@@ -5,16 +5,6 @@
   const inverseLerp = (a, b, v) => (a === b ? 0 : clamp01((v - a) / (b - a)));
   const param = (p, key, fallback) => (p && Number.isFinite(p[key]) ? p[key] : fallback);
 
-  const SEARCH_GRID = {
-    LLM: { name: "Context Length", values: [4096, 8192, 16384, 32768, 65536, 128000] },
-    Vision: { name: "Input Resolution", values: [256, 384, 512, 768, 1024, 1448] },
-    Speech: { name: "Sample Window", values: [125, 250, 500, 750, 1000] },
-    ImageGen: { name: "Base Resolution", values: [256, 512, 768, 1024, 1536, 2048] },
-    Edge: { name: "Quantization", values: [2, 4, 8, 16] },
-    RL: { name: "Training Steps", values: [25, 50, 100, 250, 500, 1000, 2500, 5000] },
-    Multimodal: { name: ["Vision Encoder Dim", "Text Encoder Dim"], values: [512, 1024, 2048, 4096] },
-  };
-
   const FORMULAS = {
     LLM: (p) => clamp(
       Math.max(param(p, "Context Length", 8192) / 8192, 0.35)
@@ -50,13 +40,6 @@
     return f ? f(parameters) : 1;
   }
 
-  function parameterOptions(type, baseParameters) {
-    const grid = SEARCH_GRID[type];
-    if (!grid) return [{ ...baseParameters }];
-    const names = [].concat(grid.name);
-    return grid.values.map((v) => ({ ...baseParameters, ...Object.fromEntries(names.map((n) => [n, v])) }));
-  }
-
-  ns.resourceFactor = { resourceFactor, parameterOptions, SEARCH_GRID };
+  ns.resourceFactor = { resourceFactor };
   if (typeof module !== "undefined") module.exports = ns.resourceFactor;
 })(globalThis);
