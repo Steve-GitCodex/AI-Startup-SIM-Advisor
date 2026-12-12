@@ -10,13 +10,13 @@ test("catalog carries the game's multipliers and readable names", () => {
   assert.deepStrictEqual([vit.type, vit.name, vit.ip, vit.time, vit.vram], ["Vision", "Vision Transformer", 3.6, 1.8, 1.65]);
   assert.strictEqual(arch.byId("PAPER_SWIN_TRANSFORMER").name, "Swin Transformer");
   assert.strictEqual(arch.forType("LLM").length, 10);
-  assert.strictEqual(arch.forType("Edge")[0].id, "PAPER_SQUEEZENET");
+  assert.strictEqual(arch.forType("Edge").length, 0);
+  assert.deepStrictEqual([arch.byId("PAPER_MOBILENET").type, arch.byId("PAPER_REPVIT").ip], ["Vision", 3.3]);
 });
 
 test("only researched architectures are available", () => {
   const unlocked = ["PAPER_ALEXNET", "PAPER_VIT", "PAPER_MOBILENET"];
-  assert.deepStrictEqual(arch.available("Vision", unlocked).map((a) => a.id), ["PAPER_ALEXNET", "PAPER_VIT"]);
-  assert.deepStrictEqual(arch.available("Edge", unlocked).map((a) => a.id), ["PAPER_MOBILENET"]);
+  assert.deepStrictEqual(arch.available("Vision", unlocked).map((a) => a.id), ["PAPER_ALEXNET", "PAPER_MOBILENET", "PAPER_VIT"]);
   assert.deepStrictEqual(arch.available("RL", unlocked), []);
 });
 

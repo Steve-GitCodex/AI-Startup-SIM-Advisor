@@ -72,7 +72,7 @@
     const parameters = Object.fromEntries(names.map((n, i) => [n, values[i]]));
     const pct = (v) => (Number.isFinite(v) ? v : 100);
     return {
-      type: lab.Type, precision: PRECISION_BY_MODE[lab.Quantization] || "FourBit", architecture: lab.Architecture || null,
+      type: lab.Type, edge: Boolean(lab.Edge), precision: PRECISION_BY_MODE[lab.Quantization] || "FourBit", architecture: lab.Architecture || null,
       scale: lab.Scale, depth: lab.Depth, width: lab.Width, parameters, projection: lab.Projection || null,
       dataset: lab.Dataset || null, tierPct: { bronzeMb: pct(lab.Bronze), silverMb: pct(lab.Silver), goldMb: pct(lab.Gold) }, cuPct: pct(lab.Cu),
     };

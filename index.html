@@ -27,6 +27,7 @@
       <label>Model type<select name="type"></select></label>
       <label>Model size (billions of parameters)<input name="size" type="number" min="0.1" step="0.1" placeholder="Auto: best for your hardware"></label>
       <label>Model architecture<select name="architecture"></select></label>
+      <label class="inline"><input type="checkbox" name="edge"> Edge model <span class="muted">(half the training VRAM, less IP, size capped)</span></label>
       <label>Deployment precision
         <select name="precision">
           <option value="Auto">Auto (best that fits)</option>
@@ -70,6 +71,7 @@
   <script src="resource-factor.js"></script>
   <script src="model-sizing.js"></script>
   <script src="research.js"></script>
+  <script src="edge.js"></script>
   <script src="ai-lab.js"></script>
   <script src="lab-inputs.js"></script>
   <script src="optimizer.js"></script>

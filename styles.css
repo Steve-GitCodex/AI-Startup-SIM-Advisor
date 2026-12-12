@@ -131,6 +131,7 @@ html { color-scheme: dark; scrollbar-color: #3a4150 transparent; scrollbar-width
 .tabs::-webkit-scrollbar { display: none; }
 .svc-controls { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px; }
 .svc-controls label { display: inline-flex; align-items: center; gap: 6px; }
+label.inline { display: flex; align-items: center; gap: 6px; }
 .svc-plans { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .svc-controls input[type="number"] { width: 4.5em; }
 input[type="checkbox"], input[type="radio"] { width: auto; padding: 0; accent-color: var(--accent); }

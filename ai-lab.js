@@ -12,7 +12,6 @@
     Speech: [["Epochs", 1, 100, 50], ["Sample Window", 10, 1000, 250], ["Clarity Target", 0.1, 0.99, 0.8]],
     LLM: [["Context Length", 2048, 128000, 8192], ["Instruction Weight", 0.1, 2.5, 1], ["Reasoning Bias", 0, 100, 45]],
     ImageGen: [["Base Resolution", 256, 2048, 1024], ["Style Weight", 1, 30, 7], ["Artifact Reduction", 0, 100, 60]],
-    Edge: [["Quantization", 2, 16, 8], ["Synapse Pruning", 0, 90, 30], ["Memory Budget", 0.5, 8, 2]],
     RL: [["Training Steps", 1, 5000, 100], ["Reward Scale", 0.5, 0.99, 0.99], ["Exploration Rate", 0, 100, 15]],
     Multimodal: [["Vision Encoder Dim", 512, 4096, 1024], ["Text Encoder Dim", 512, 4096, 2048], ["Cross-Alignment Focus", 0.1, 5, 1.5]],
   };

@@ -50,6 +50,7 @@
     const last = inventory.lastRun || {};
     const form = $("request");
     if (modelTypes.TYPES[last.type]) form.elements.type.value = last.type;
+    form.elements.edge.checked = Boolean(last.edge);
     fillArchitectures();
   }
 
@@ -74,7 +75,7 @@
   function runRecommendation() {
     const form = new FormData($("request"));
     const request = {
-      type: form.get("type"), precision: form.get("precision"), architectureId: form.get("architecture"),
+      type: form.get("type"), edge: form.get("edge") === "on", precision: form.get("precision"), architectureId: form.get("architecture"),
       targetParamsB: Number(form.get("size")) > 0 ? Number(form.get("size")) : null, maxFailure: (Number(form.get("maxFailure")) || 5) / 100,
       cuPct: Number(form.get("cuPct")) || null, availableCu: Number(form.get("availableCu")) || null, availableVramGb: Number(form.get("availableVramGb")) || null,
     };

@@ -13,7 +13,7 @@
   const CATALOG_NAMES = {
     Vision: ["Epochs", "Batch Size", "Input Resolution"], Speech: ["Epochs", "Sample Window", "Clarity Target"],
     LLM: ["Context Length", "Instruction Weight", "Reasoning Bias"], ImageGen: ["Base Resolution", "Style Weight", "Artifact Reduction"],
-    Edge: ["Quantization", "Synapse Pruning", "Memory Budget"], RL: ["Training Steps", "Reward Scale", "Exploration Rate"],
+    RL: ["Training Steps", "Reward Scale", "Exploration Rate"],
     Multimodal: ["Vision Encoder Dim", "Text Encoder Dim", "Cross-Alignment Focus"],
   };
 
@@ -75,11 +75,13 @@
 
   function verdictHtml(request, result) {
     const label = escapeHtml(modelTypes.get(request.type).label);
+    if (result.blocker === "edge-locked") return `<div class="verdict bad"><b>Edge isn't available for ${label}.</b> It needs the Edge research and works on Vision, Speech, LLM, Image Generation and RL.</div>`;
     if (result.locked) return `<div class="verdict bad"><b>${label} is locked.</b> Research an architecture for it first.</div>`;
     const size = request.targetParamsB > 0 ? `${sizeLabel(request.targetParamsB)} ` : "";
     if (!result.feasible) return `<div class="verdict bad"><b>You can't train a ${size}${label} yet.</b> See what's blocking it below.</div>`;
     const why = result.sizeAuto ? " Auto picked this size: it earns the most IP your hardware and data allow." : "";
-    return `<div class="verdict good"><b>Ready to train: ${label}, ${sizeLabel(result.architecture.paramsB)}.</b>${why}</div>`;
+    const edge = result.edge ? " (Edge)" : "";
+    return `<div class="verdict good"><b>Ready to train: ${label}${edge}, ${sizeLabel(result.architecture.paramsB)}.</b>${why}</div>`;
   }
 
   function hardwareNote(result) {

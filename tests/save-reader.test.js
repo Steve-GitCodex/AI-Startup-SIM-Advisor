@@ -72,3 +72,7 @@ test("training budget is installed capacity minus what running services reserve"
   assert.strictEqual(inv.totalCu, 599.5);
   assert.strictEqual(inv.totalVramGb, 140);
 });
+test("the AI Lab's Edge switch is read from the save", () => {
+  assert.strictEqual(saveReader.extractInventory({ AiLab: { Edge: true } }).lastRun.edge, true);
+  assert.strictEqual(saveReader.extractInventory({}).lastRun.edge, false);
+});

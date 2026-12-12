@@ -20,11 +20,6 @@
         * (0.9 + 0.22 * inverseLerp(1, 30, param(p, "Style Weight", 7)))
         * (0.9 + 0.18 * clamp01(param(p, "Artifact Reduction", 60) / 100)),
       0.25, 8),
-    Edge: (p) => clamp(
-      Math.max(param(p, "Quantization", 8) / 8, 0.25)
-        * (1.08 - 0.36 * clamp01(param(p, "Synapse Pruning", 30) / 90))
-        * (0.82 + 0.36 * inverseLerp(0.5, 8, param(p, "Memory Budget", 2))),
-      0.2, 4),
     RL: (p) => clamp(
       Math.sqrt(Math.max(0.01, param(p, "Training Steps", 100) / 100))
         * (0.9 + 0.2 * inverseLerp(0.5, 0.99, param(p, "Reward Scale", 0.99)))

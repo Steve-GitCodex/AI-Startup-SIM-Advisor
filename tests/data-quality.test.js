@@ -20,9 +20,8 @@ test("summarises each kind of data you own, skipping empty ones", () => {
 });
 
 test("shows which data a model type trains on and at what efficiency", () => {
-  const edge = dq.forModel(datasets, "Edge");
-  assert.deepStrictEqual(edge.sources.map((s) => [s.domain, s.efficiency]), [["edge", 1], ["vision", 1]]);
-  near(edge.usable.silverMb, 46.1);
+  const vision = dq.forModel(datasets, "Vision");
+  assert.deepStrictEqual(vision.sources.map((s) => [s.domain, s.efficiency]), [["vision", 1]]);
   const img = dq.forModel(datasets, "ImageGen");
   assert.deepStrictEqual(img.sources.map((s) => [s.domain, s.efficiency, s.totalMb]), [["imagegen", 1, 0], ["vision", 0.6, 68.6]]);
   near(img.usable.goldMb, 12.6);

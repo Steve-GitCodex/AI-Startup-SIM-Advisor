@@ -106,3 +106,24 @@ test("training hardware follows the AI Lab's compute slider and the available co
   assert.strictEqual(estimated.hardware.entered, false);
   assert.ok(estimated.hardware.available.cu <= inv.totalCu);
 });
+
+const withEdge = (inv) => ({ ...inv, research: [...(inv.research || []), "METHOD_EDGE_HUMAN"] });
+
+test("an Edge plan halves training VRAM, keeps 85% of IP and stays under the 4B cap", async () => {
+  const inv = withEdge(await loadInventory());
+  const plain = optimizer.recommend(inv, { type: "LLM", targetParamsB: 3 });
+  const edge = optimizer.recommend(inv, { type: "LLM", targetParamsB: 3, edge: true });
+  assert.strictEqual(edge.edge, true);
+  assert.ok(Math.abs(edge.projection.RequiredVramGb / plain.projection.RequiredVramGb - 0.5) < 0.05);
+  const auto = optimizer.recommend(inv, { type: "LLM", edge: true });
+  assert.ok(auto.architecture.paramsB <= 4 + 1e-9);
+  const tooBig = optimizer.recommend(inv, { type: "LLM", targetParamsB: 12, edge: true });
+  assert.ok(tooBig.architecture.paramsB <= 4 + 1e-9);
+});
+
+test("Edge is refused without its research or on Multimodal", async () => {
+  const inv = await loadInventory();
+  assert.ok(!inv.research.includes("METHOD_EDGE_HUMAN"));
+  assert.strictEqual(optimizer.recommend(inv, { type: "LLM", edge: true }).blocker, "edge-locked");
+  assert.strictEqual(optimizer.recommend(withEdge(inv), { type: "Multimodal", edge: true }).blocker, "edge-locked");
+});

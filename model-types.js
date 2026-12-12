@@ -9,7 +9,6 @@
     Vision: { label: "Computer Vision (CV)", domain: "vision", trainingDomain: 0, transfers: {} },
     Speech: { label: "Speech / Audio", domain: "speech", trainingDomain: 2, transfers: {} },
     ImageGen: { label: "Image Generation", domain: "imagegen", trainingDomain: 3, transfers: { vision: 0.6 } },
-    Edge: { label: "Edge AI", domain: "edge", trainingDomain: 4, transfers: { vision: 1 } },
     RL: { label: "Reinforcement Learning", domain: "behavior", trainingDomain: 5, transfers: {} },
     Multimodal: { label: "Multimodal Engine", domain: "multimodal", trainingDomain: 6, transfers: {} },
   };

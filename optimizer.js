@@ -9,6 +9,7 @@
   const architectures = load("architectures", "./architectures.js");
   const aiLab = load("aiLab", "./ai-lab.js");
   const labInputs = load("labInputs", "./lab-inputs.js");
+  const edgeOption = load("edge", "./edge.js");
 
   const DEFAULT_MAX_FAILURE = 0.05;
   const PRECISION_ORDER = ["Float16", "EightBit", "FourBit"];
@@ -38,10 +39,15 @@
     return architectures.available(request.type, inventory.research);
   }
 
-  function limitsFor(inventory, type, architecture) {
+  function trainingModifiers(inventory, request, architectureId) {
+    const typeMods = researchEffects.modifiers(request.type, inventory.research, architectureId);
+    return request.edge ? edgeOption.combine(typeMods, edgeOption.trainingModifiers(inventory.research)) : typeMods;
+  }
+
+  function limitsFor(inventory, request, architecture) {
     const hardwareVram = Math.floor(inventory.installed ? inventory.installed.vramGb : inventory.totalVramGb);
-    const researchVram = researchEffects.modifiers(type, inventory.research, architecture.id).vram;
-    return aiLab.sliderLimits(type, hardwareVram, architectures.multipliers(architecture).vram, researchVram);
+    const researchVram = trainingModifiers(inventory, request, architecture.id).vram;
+    return aiLab.sliderLimits(request.type, hardwareVram, architectures.multipliers(architecture).vram, researchVram);
   }
 
   function evaluate(inventory, request, settings) {
@@ -61,7 +67,7 @@
     };
     const arch = architectures.withShape(settings.architecture, architectures.shapeMultipliers(shape.depthPercent, shape.widthPercent));
     const designed = architectures.applyTo(formulas.project(input), arch, hw.vramGb);
-    return researchEffects.applyResearch(designed, researchEffects.modifiers(request.type, inventory.research, settings.architecture.id), hw.vramGb);
+    return researchEffects.applyResearch(designed, trainingModifiers(inventory, request, settings.architecture.id), hw.vramGb);
   }
 
   const score = (p) => p.TotalIpGain * p.QualityMultiplier;
@@ -80,18 +86,19 @@
   }
   const keyOf = (c) => `${c.settings.architecture.id}:${c.settings.shape.paramsB}`;
 
-  function shapesFor(request, limits) {
+  function shapesFor(request, limits, maxParamsB) {
     const caps = { depthMax: limits.depthMax, widthMax: limits.widthMax };
-    if (request.targetParamsB > 0) return [sizing.balancedArchitecture(request.type, request.targetParamsB, caps)];
-    const largest = sizing.largestParamsB(request.type, caps);
+    if (request.targetParamsB > 0) return [sizing.balancedArchitecture(request.type, Math.min(request.targetParamsB, maxParamsB), caps)];
+    const largest = Math.min(sizing.largestParamsB(request.type, caps), maxParamsB);
     return AUTO_SIZES.filter((s) => s < largest).concat(largest).map((s) => sizing.balancedArchitecture(request.type, s, caps));
   }
 
   function search(inventory, request, architecture, hardware, data) {
-    const limits = limitsFor(inventory, request.type, architecture);
+    const limits = limitsFor(inventory, request, architecture);
     const grid = aiLab.searchGrid(request.type, limits.maxima);
+    const maxParamsB = request.edge ? edgeOption.paramCapB(inventory.research) : Infinity;
     const out = [];
-    for (const shape of shapesFor(request, limits)) {
+    for (const shape of shapesFor(request, limits, maxParamsB)) {
       for (const parameters of grid) {
         const settings = { architecture, shape, parameters, hardware, data };
         out.push({ settings, limits, projection: evaluate(inventory, request, settings) });
@@ -133,9 +140,10 @@
     const hardware = labInputs.trainingHardware(inventory, request);
     const data = labInputs.trainingData(inventory, request.type);
     const base = {
-      type: request.type, hardware, data, maxFailure, locked: options.length === 0, alternatives: [],
+      type: request.type, edge: Boolean(request.edge), hardware, data, maxFailure, locked: options.length === 0, alternatives: [],
       precisionAuto: !formulas.PRECISION[request.precision], architectureAuto: !architectures.byId(request.architectureId), sizeAuto: !(request.targetParamsB > 0),
     };
+    if (base.edge && !edgeOption.canUse(request.type, inventory.research)) return { ...base, feasible: false, blocker: "edge-locked" };
     if (base.locked) return { ...base, feasible: false, blocker: "locked" };
     const evaluated = options.flatMap((a) => search(inventory, request, a, hardware, data));
     const ok = evaluated.filter(feasibleUnder(maxFailure)).sort(better);

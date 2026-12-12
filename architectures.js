@@ -6,9 +6,11 @@
     ["PAPER_VGG16", "Vision", "VGG-16", 1.6, 1.75, 1.55],
     ["PAPER_GOOGLENET", "Vision", "GoogLeNet", 1.45, 0.82, 0.78],
     ["PAPER_VISION_BASIC", "Vision", "ResNet", 2.15, 1.35, 1.25],
+    ["PAPER_MOBILENET", "Vision", "Depthwise Mobile CNN", 1.25, 0.6, 0.45],
     ["PAPER_EFFICIENTNET", "Vision", "EfficientNet", 2.05, 0.92, 0.8],
     ["PAPER_VIT", "Vision", "Vision Transformer", 3.6, 1.8, 1.65],
     ["PAPER_SWIN_TRANSFORMER", "Vision", "Swin Transformer", 4.75, 1.35, 1.4],
+    ["PAPER_REPVIT", "Vision", "Reparameterized Mobile CNN", 3.3, 0.85, 0.7],
     ["PAPER_DINOV3", "Vision", "DINOv3", 6, 2.1, 2],
     ["PAPER_VISION_MIXED_RESOLUTION", "Vision", "Vision Mixed Resolution", 4.2, 1.05, 1.02],
     ["PAPER_VISION_TOKEN_DICTIONARY", "Vision", "Vision Token Dictionary", 6, 1.42, 1.18],
@@ -40,16 +42,6 @@
     ["PAPER_RECTIFIED_FLOW_TRANSFORMER", "ImageGen", "Rectified Flow Transformer", 5.4, 1.25, 1.5],
     ["PAPER_IMAGE_LINEAR_DIT", "ImageGen", "Image Linear DiT", 4.65, 0.85, 0.75],
     ["PAPER_IMAGE_LOOPED_MOE_DIT", "ImageGen", "Image Looped MoE DiT", 5.6, 1.41, 1.11],
-    ["PAPER_SQUEEZENET", "Edge", "Squeeze CNN", 1, 0.85, 0.55],
-    ["PAPER_MOBILENET", "Edge", "Depthwise Mobile CNN", 1.45, 0.7, 0.48],
-    ["PAPER_MOBILENET_V2", "Edge", "Inverted Residual CNN", 2.1, 0.68, 0.45],
-    ["PAPER_SHUFFLENET_V2", "Edge", "Channel Shuffle CNN", 2.4, 0.55, 0.4],
-    ["PAPER_MNASNET", "Edge", "Platform-Aware NAS", 3.2, 0.72, 0.52],
-    ["PAPER_ONCE_FOR_ALL", "Edge", "Adaptive Subnet", 4, 1.1, 0.7],
-    ["PAPER_MOBILEVIT", "Edge", "Mobile Vision Transformer", 4.8, 1.25, 0.95],
-    ["PAPER_REPVIT", "Edge", "Reparameterized Mobile CNN", 5.8, 0.65, 0.58],
-    ["PAPER_EDGE_NESTED_TRANSFORMER", "Edge", "Edge Nested Transformer", 6, 0.84, 0.64],
-    ["PAPER_EDGE_TERNARY_TRANSFORMER", "Edge", "Edge Ternary Transformer", 6, 0.7, 0.46],
     ["PAPER_REINFORCEMENT", "RL", "Deep Q Network", 1, 1, 1],
     ["PAPER_DOUBLE_DQN", "RL", "Double Value Network", 1.35, 1.1, 1.1],
     ["PAPER_DUELING_DQN", "RL", "Dueling Value Network", 1.55, 1.12, 1.1],
@@ -85,8 +77,9 @@
 
   const multipliers = (arch) => ({ ip: clamp(arch.ip, 0.5, 6), time: clamp(arch.time, 0.35, 2), vram: clamp(arch.vram, 0.3, 2) });
 
-  function applyTo(projection, arch, totalVramGb) {
-    const { ip, time, vram } = multipliers(arch);
+  const applyTo = (projection, arch, totalVramGb) => scale(projection, multipliers(arch), totalVramGb);
+
+  function scale(projection, { ip, time, vram }, totalVramGb) {
     const requiredVramGb = projection.RequiredVramGb * vram;
     const pressure = totalVramGb > 0 ? Math.min(1, requiredVramGb / totalVramGb) : 1;
     return {
@@ -103,6 +96,6 @@
     };
   }
 
-  ns.architectures = { CATALOG, NEUTRAL, byId, forType, available, applyTo, multipliers, vramPenalty, shapeMultipliers, withShape };
+  ns.architectures = { CATALOG, NEUTRAL, byId, forType, available, applyTo, scale, multipliers, vramPenalty, shapeMultipliers, withShape };
   if (typeof module !== "undefined") module.exports = ns.architectures;
 })(globalThis);

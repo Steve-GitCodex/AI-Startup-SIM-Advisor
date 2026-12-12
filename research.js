@@ -20,10 +20,12 @@
     ["METHOD_LANGUAGE_TOKENIZATION", "LLM", null, 1, 0.96, 1],
     ["PAPER_SEQ2SEQ", "LLM", null, 1.06, 1, 1],
     ["PAPER_TRANSFORMER", "LLM", null, 1.1, 1, 1],
+    ["METHOD_EDGE_PRUNING", "Edge", null, 1, 0.95, 0.9],
     ["METHOD_EDGE_LOW_PRECISION", "Edge", null, 1, 0.92, 0.88],
+    ["METHOD_EDGE_SPARSE_ENCODING", "Edge", null, 1, 1, 0.9],
     ["METHOD_EDGE_INTEGER_CALIBRATION", "Edge", null, 1.05, 0.95, 1],
     ["PAPER_QUANTIZATION", "Edge", null, 1, 0.9, 0.75],
-    ["PAPER_EDGE_DISTILLATION", "Edge", null, 1.04, 1, 1],
+    ["PAPER_EDGE_QAT", "Edge", null, 1.12, 1.08, 1],
     ["METHOD_RL_REWARD_MODEL", "RL", null, 1.05, 1, 1],
     ["METHOD_RL_REPLAY_BUFFER", "RL", null, 1, 0.9, 1],
     ["METHOD_RL_TEMPORAL_DIFFERENCE", "RL", null, 1.06, 1, 1],
@@ -48,7 +50,7 @@
   }
 
   function applyResearch(projection, mods, totalVramGb) {
-    const shaped = architectures.applyTo(projection, mods, totalVramGb);
+    const shaped = architectures.scale(projection, mods, totalVramGb);
     return { ...shaped, FailureChance: clamp(shaped.FailureChance + mods.failure, 0, 1) };
   }
 

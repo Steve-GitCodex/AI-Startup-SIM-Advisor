@@ -24,3 +24,9 @@ test("multi-GPU efficiency follows the highest NVLink research tier", () => {
   assert.strictEqual(research.multiGpuEfficiency(["tech_nvlink_pro"]), 0.9);
   assert.strictEqual(research.multiGpuEfficiency(["TECH_NVLINK_BASIC", "TECH_NVLINK_INFINIBAND"]), 0.95);
 });
+
+test("research multipliers are not held to the architecture clamps", () => {
+  const p = { TotalIpGain: 100, BaseIpGain: 80, QualityMultiplier: 0.9, FinalLossEstimate: 0.08, EstimatedSeconds: 60, RequiredVramGb: 50, VramPressure: 0.5, FailureChance: 0.02 };
+  const out = research.applyResearch(p, { ip: 1, time: 1, vram: 0.2, failure: 0 }, 100);
+  assert.ok(Math.abs(out.RequiredVramGb - 10) < 1e-9);
+});

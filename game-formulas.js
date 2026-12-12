@@ -172,7 +172,6 @@
   const TUNING_PROFILES = {
     Speech: { optimizerEfficiency: 0.98, optimizerStability: 1.08, timeMultiplier: 1, vramMultiplier: 0.78 },
     ImageGen: { optimizerEfficiency: 1.08, optimizerStability: 1.04, timeMultiplier: 1.15, vramMultiplier: 0.72 },
-    Edge: { optimizerEfficiency: 0.88, optimizerStability: 1.05, timeMultiplier: 1.12, vramMultiplier: 0.58 },
     RL: { optimizerEfficiency: 0.96, optimizerStability: 1.15, timeMultiplier: 1.08, vramMultiplier: 1 },
   };
   const tuningProfile = (type) => TUNING_PROFILES[type] || DEFAULT_TUNING;
