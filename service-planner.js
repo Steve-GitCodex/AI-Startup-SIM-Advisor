@@ -14,7 +14,6 @@
   const FEATURE_MODEL_TYPE = { 0: "LLM", 1: "Vision", 3: "Speech" };
   const SERVABLE_TYPES = new Set(Object.values(FEATURE_MODEL_TYPE));
   const PRECISION_BY_MODE = ["FourBit", "EightBit", "Float16"];
-  const UPGRADES = ["FourBit", "EightBit", "Float16"];
   const ACTION_ORDER = { live: 0, deploy: 1, train: 2 };
   const DEFAULT_OPTIONS = { plans: [3, 4], share: true, reservePct: 50 };
 
@@ -117,25 +116,12 @@
     return used;
   }
 
-  function upgradePrecision(rows, used, budget) {
-    const trainable = rows.filter((r) => r.action === "train" && r.fits).sort((a, b) => a.vramGb - b.vramGb);
-    for (const step of UPGRADES.slice(1)) {
-      for (const row of trainable) {
-        const next = formulas.deploymentResources(row.paramsB, step);
-        if (used.vramGb - row.vramGb + next.vramGb > budget.vramGb) continue;
-        used.vramGb += next.vramGb - row.vramGb;
-        Object.assign(row, { precision: step, vramGb: next.vramGb });
-      }
-    }
-  }
-
   function planServices(setup, rawOptions) {
     const options = { ...DEFAULT_OPTIONS, ...rawOptions };
     const keep = 1 - Math.min(90, Math.max(0, options.reservePct)) / 100;
     const budget = { cu: setup.hardware.cu * keep, vramGb: setup.hardware.vramGb * keep };
     const rows = setup.types.flatMap((type) => rowsFor(setup, type, options));
     const used = fitWithinBudget(rows, budget);
-    if (rows.every((r) => r.fits)) upgradePrecision(rows, used, budget);
     return {
       options, budget, rows,
       used,

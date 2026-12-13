@@ -21,9 +21,9 @@ test("without sharing each plan gets its own model", () => {
   assert.deepStrictEqual(view.rows.map((r) => r.paramsB), [3, 7]);
 });
 
-test("new models start at 4-bit and upgrade only while the training reserve still fits", () => {
+test("new models stay at 4-bit even when spare VRAM would fit a bigger precision", () => {
   const view = planner.planServices(setupOf(save([])), { plans: [4], share: true, reservePct: 50 });
-  assert.strictEqual(view.rows[0].precision, "EightBit");
+  assert.strictEqual(view.rows[0].precision, "FourBit");
   assert.ok(view.used.vramGb <= 16);
 });
 

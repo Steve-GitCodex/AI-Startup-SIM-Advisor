@@ -12,12 +12,19 @@
   const TOLERANCE = 1e-4;
   const BISECT_ROUNDS = 40;
 
+  const DEFAULT_BATCH_SIZE = 32;
+  const VRAM_MATCH = 0.01;
+
+  const belongsToRun = (game, p) =>
+    game.Epochs === p.Epochs && game.BatchSize === (p["Batch Size"] ?? DEFAULT_BATCH_SIZE);
+
   function replayLastRun(inventory) {
     const run = inventory.lastRun || {};
     const game = run.projection;
-    if (!game || !modelTypes.TYPES[run.type] || !(game.VramPressure > 0) || !(game.TotalVolumeMb > 0)) return null;
-    const totalVramGb = game.RequiredVramGb / game.VramPressure;
     const p = run.parameters || {};
+    if (!game || !modelTypes.TYPES[run.type] || !(game.VramPressure > 0) || !(game.TotalVolumeMb > 0)) return null;
+    if (!belongsToRun(game, p)) return null;
+    const totalVramGb = game.RequiredVramGb / game.VramPressure;
     const base = {
       ...formulas.tuningProfile(run.type), labSteps: true, domainType: modelTypes.get(run.type).trainingDomain,
       bronzeMb: game.BronzeMb, silverMb: game.SilverMb, goldMb: game.GoldMb,
@@ -28,10 +35,11 @@
     const arch = architectures.withShape(architectures.byId(run.architecture) || architectures.NEUTRAL, architectures.shapeMultipliers(run.depth, run.width));
     const typeMods = research.modifiers(run.type, inventory.research, run.architecture);
     const mods = run.edge ? edge.combine(typeMods, edge.trainingModifiers(inventory.research)) : typeMods;
-    const instabilityAt = (quality) => research.applyResearch(
+    const projectAt = (quality) => research.applyResearch(
       architectures.applyTo(formulas.projectRaw({ ...base, coolingQuality: quality }), arch, totalVramGb), mods, totalVramGb,
-    ).InstabilityRisk;
-    return { instabilityAt, target: game.InstabilityRisk };
+    );
+    if (Math.abs(projectAt(1).RequiredVramGb - game.RequiredVramGb) > VRAM_MATCH * game.RequiredVramGb) return null;
+    return { instabilityAt: (quality) => projectAt(quality).InstabilityRisk, target: game.InstabilityRisk };
   }
 
   function infer(inventory) {

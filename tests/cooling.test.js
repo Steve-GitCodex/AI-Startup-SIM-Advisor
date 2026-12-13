@@ -36,3 +36,14 @@ test("with the inferred cooling, the last Vision run's risks match the game", as
   near(p.InstabilityRisk, game.InstabilityRisk, 1e-3);
   near(p.FailureChance, game.FailureChance, 1e-3);
 });
+
+test("a forecast left over from an earlier run with other settings is ignored", async () => {
+  const inv = await loadFixture("vision_no_cooling.dat");
+  const stale = { ...inv, lastRun: { ...inv.lastRun, parameters: { ...inv.lastRun.parameters, Epochs: inv.lastRun.projection.Epochs + 10 } } };
+  assert.deepStrictEqual(cooling.infer(stale), { quality: 1, stabilityBonus: 0, inferred: false });
+});
+
+test("a forecast left over from another model type with the same epochs is ignored", async () => {
+  const inv = await loadFixture("llm_stale_imagegen_forecast.dat");
+  assert.deepStrictEqual(cooling.infer(inv), { quality: 1, stabilityBonus: 0, inferred: false });
+});

@@ -53,7 +53,7 @@
       kpi("Left for training", res(view.leftForTraining.cu, view.leftForTraining.vramGb), view.current.cu > 0 ? `now: ${res(view.hardware.cu - view.current.cu, view.hardware.vramGb - view.current.vramGb)}` : "no services live yet")}</div>
       <div class="panel-box"><h3>Service planner</h3>
       <p class="small">Pick the plans you want live. Each plan needs a model at least its minimum size; a shared model is loaded once and serves every plan it's assigned to.
-      New models start at 4-bit and are upgraded while the training reserve still fits.</p>
+      New models use 4-bit: the cheapest VRAM to serve, so early plans pay for themselves.</p>
       ${controlsHtml(view.options)}${planVerdictHtml(view)}
       <ul class="svc-rows">${view.rows.map(rowHtml).join("")}</ul>
       <p class="small muted">Serving cost barely grows with subscribers: one copy of a model handles hundreds of people online at once. Sharing works because the game charges a shared model once; a future update could change that.</p></div>`;
