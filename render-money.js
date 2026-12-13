@@ -85,7 +85,7 @@
   function requestsHtml(r) {
     const examples = r.examples.map((e) => `${fmt(e.mb)} MB → <b>${usd(e.cash)}</b>`).join(" · ");
     return `<div class="panel-box"><h3>Counter requests</h3>
-      <p>${r.maxed ? `You get the maximum <b>40 requests a day</b>.` : `You get <b>${r.quota} requests a day</b>; it grows with facility level and √(IP / 100), up to 40.`}
+      <p>${r.maxed ? `You get the maximum <b>${r.quota} requests a day</b>.` : `You get <b>${r.quota} requests a day</b>; it grows with facility level and √(IP / 100), up to 50.`}
       Today so far: ${r.receivedToday} received, ${usd(r.revenueToday)} earned.</p>
       <p class="muted">Pay per job: ${examples}. Each job also gives 20% of its size as Bronze data. Customers come 08:00–21:00 and only 3 can wait, so answer them quickly (assign an agent) to keep all of them coming.</p></div>`;
   }

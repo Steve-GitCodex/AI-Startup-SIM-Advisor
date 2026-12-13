@@ -3,6 +3,7 @@
   const load = (key, file) => root.AISS[key] || (typeof require !== "undefined" && require(file));
   const formulas = load("formulas", "./game-formulas.js");
   const modelTypes = load("modelTypes", "./model-types.js");
+  const aiLab = load("aiLab", "./ai-lab.js");
 
   const UNITS = {
     "Input Resolution": "px (sq)", "Sample Window": " ms", "Instruction Weight": " β", "Base Resolution": "px",
@@ -32,12 +33,17 @@
     return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
   }
 
+  function sliderText(type, name, value) {
+    const p = aiLab.sliders(type).find((x) => x.name === name);
+    return p && p.step < 1 ? fmt(value, Math.round(-Math.log10(p.step))) : smart(value);
+  }
+
   const TIER_LABELS = { bronzeMb: "Bronze data", silverMb: "Silver data", goldMb: "Gold data" };
 
   function labSettings(type, result) {
     const s = result.settings;
     const a = result.architecture;
-    const slider = (name) => ({ label: name, value: `${smart(s.parameters[name])}${UNITS[name] || ""}` });
+    const slider = (name) => ({ label: name, value: `${sliderText(type, name, s.parameters[name])}${UNITS[name] || ""}` });
     const typeRows = (CATALOG_NAMES[type] || []).map(slider);
     const d = result.data;
     const tiers = Object.entries(TIER_LABELS).filter(([t]) => d.available && d.available[t] > 0)

@@ -27,10 +27,11 @@ test("request reward matches the game for a 47.8 MB job", () => {
   assert.ok(money.requestReward(500) > 150);
 });
 
-test("daily request quota caps at 40", () => {
-  assert.strictEqual(money.requestQuota(21, 7571), 40);
-  assert.strictEqual(money.requestQuota(1, 0), 12);
-  assert.strictEqual(money.requestQuota(3, 400), 16);
+test("daily request quota caps at 50", () => {
+  assert.strictEqual(money.requestQuota(21, 7571), 44);
+  assert.strictEqual(money.requestQuota(40, 7571), 50);
+  assert.strictEqual(money.requestQuota(1, 0), 16);
+  assert.strictEqual(money.requestQuota(3, 400), 20);
 });
 
 test("mining reads the coin and CU set in the mining app", () => {
@@ -74,7 +75,7 @@ test("service quality is the weakest of stability, compute and VRAM", () => {
 
 test("requests summary uses facility level and IP", () => {
   const r = money.analyze(save).requests;
-  assert.strictEqual(r.quota, 40);
-  assert.strictEqual(r.maxed, true);
+  assert.strictEqual(r.quota, 44);
+  assert.strictEqual(r.maxed, false);
   assert.strictEqual(r.receivedToday, 4);
 });

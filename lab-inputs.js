@@ -25,14 +25,24 @@
 
   const total = (d) => d.bronzeMb + d.silverMb + d.goldMb;
 
+  function dataFrom(chosen, run, type, options) {
+    const tierPct = run.type === type && run.tierPct ? run.tierPct : FULL;
+    const out = { profileId: chosen ? chosen.profileId : null, fromLab: Boolean(chosen && chosen.profileId === run.dataset), labProfileId: run.dataset || null, tierPct, available: chosen, options };
+    for (const tier of TIERS) out[tier] = chosen ? (chosen[tier] * tierPct[tier]) / 100 : 0;
+    return out;
+  }
+
   function trainingData(inventory, type) {
     const options = profiles(inventory, type);
     const run = inventory.lastRun || {};
     const chosen = options.find((p) => p.profileId === run.dataset) || options[0] || null;
-    const tierPct = run.type === type && run.tierPct ? run.tierPct : FULL;
-    const out = { profileId: chosen ? chosen.profileId : null, fromLab: Boolean(chosen && chosen.profileId === run.dataset), tierPct, available: chosen, options };
-    for (const tier of TIERS) out[tier] = chosen ? (chosen[tier] * tierPct[tier]) / 100 : 0;
-    return out;
+    return dataFrom(chosen, run, type, options);
+  }
+
+  function trainingDataChoices(inventory, type) {
+    const options = profiles(inventory, type);
+    const run = inventory.lastRun || {};
+    return options.length ? options.map((p) => dataFrom(p, run, type, options)) : [dataFrom(null, run, type, options)];
   }
 
   const MINING_VRAM_GB = { RVN: 4, ETC: 6, ERG: 4, BTC: 0 };
@@ -60,6 +70,6 @@
     };
   }
 
-  ns.labInputs = { trainingData, trainingHardware, transferEfficiency, TIERS };
+  ns.labInputs = { trainingData, trainingDataChoices, trainingHardware, transferEfficiency, TIERS };
   if (typeof module !== "undefined") module.exports = ns.labInputs;
 })(globalThis);

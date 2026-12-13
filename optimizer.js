@@ -23,9 +23,11 @@
     });
   }
 
-  function choosePrecision(requested, options) {
+  const NOT_DEPLOYED = "IpOnly";
+
+  function choosePrecision(requested) {
     if (formulas.PRECISION[requested]) return requested;
-    return (options.find((o) => o.keepsTraining) || options.find((o) => o.fits) || options[options.length - 1]).precision;
+    return requested === NOT_DEPLOYED ? "Float16" : "FourBit";
   }
 
   function withPrecision(p, precision) {
@@ -73,8 +75,8 @@
   const score = (p) => p.TotalIpGain * p.QualityMultiplier;
   const NEAR_TIE = 0.02;
   function better(a, b) {
-    const sa = score(a.projection);
-    const sb = score(b.projection);
+    const sa = score(a.deployed || a.projection);
+    const sb = score(b.deployed || b.projection);
     if (Math.abs(sa - sb) > NEAR_TIE * Math.max(sa, sb)) return sb - sa;
     return a.projection.EstimatedSeconds - b.projection.EstimatedSeconds || a.projection.RequiredVramGb - b.projection.RequiredVramGb;
   }
@@ -82,6 +84,12 @@
   function bestPerArchitecture(sorted, inventory, request) {
     const seen = new Map();
     for (const c of sorted) if (!seen.has(c.settings.architecture.id)) seen.set(c.settings.architecture.id, priced(c, inventory, request));
+    return [...seen.values()];
+  }
+
+  function bestPerDataset(sorted, inventory, request) {
+    const seen = new Map();
+    for (const c of sorted) if (!seen.has(c.settings.data.profileId)) seen.set(c.settings.data.profileId, priced(c, inventory, request));
     return [...seen.values()];
   }
   const keyOf = (c) => `${c.settings.architecture.id}:${c.settings.shape.paramsB}`;
@@ -107,6 +115,25 @@
     return out;
   }
 
+  const REFINE_POINTS = 4;
+  const REFINE_ROUNDS = 2;
+
+  function refinedSizes(best, coarse) {
+    const below = coarse.filter((c) => c < best).pop() ?? best / 3;
+    const above = coarse.find((c) => c > best);
+    const out = [];
+    for (const [lo, hi] of [[below, best], [best, above]]) {
+      if (!(hi > lo)) continue;
+      for (let i = 1; i <= REFINE_POINTS; i++) out.push(Math.round(lo * (hi / lo) ** (i / (REFINE_POINTS + 1)) * 10) / 10);
+    }
+    return [...new Set(out)].filter((s) => s !== best);
+  }
+
+  function refineAroundBest(inventory, request, options, hardware, choices, best, tried) {
+    const coarse = [...new Set(tried.concat(best))].sort((a, b) => a - b);
+    return refinedSizes(best, coarse).filter((size) => !tried.includes(size)).flatMap((size) => choices.flatMap((d) => options.flatMap((a) => search(inventory, { ...request, targetParamsB: size }, a, hardware, d))));
+  }
+
   const feasibleUnder = (maxFailure) => (c) => c.projection.HasEnoughVram && c.projection.HasEnoughData && c.projection.FailureChance <= maxFailure;
 
   function blockerOf(candidates, maxFailure, data) {
@@ -129,7 +156,7 @@
   function priced(c, inventory, request) {
     const p = c.projection;
     const options = precisionOptions(inventory, c.settings.shape.paramsB, p.TotalIpGain, p.RequiredVramGb);
-    const precision = choosePrecision(request.precision, options);
+    const precision = choosePrecision(request.precision);
     return { ...c, precision, precisionOptions: options, projection: withPrecision(p, precision), serving: formulas.deploymentResources(c.settings.shape.paramsB, precision) };
   }
 
@@ -141,21 +168,30 @@
     const data = labInputs.trainingData(inventory, request.type);
     const base = {
       type: request.type, edge: Boolean(request.edge), hardware, data, maxFailure, locked: options.length === 0, alternatives: [],
-      precisionAuto: !formulas.PRECISION[request.precision], architectureAuto: !architectures.byId(request.architectureId), sizeAuto: !(request.targetParamsB > 0),
+      precisionAuto: !formulas.PRECISION[request.precision], notDeployed: request.precision === NOT_DEPLOYED, architectureAuto: !architectures.byId(request.architectureId), sizeAuto: !(request.targetParamsB > 0),
     };
     if (base.edge && !edgeOption.canUse(request.type, inventory.research)) return { ...base, feasible: false, blocker: "edge-locked" };
     if (base.locked) return { ...base, feasible: false, blocker: "locked" };
-    const evaluated = options.flatMap((a) => search(inventory, request, a, hardware, data));
-    const ok = evaluated.filter(feasibleUnder(maxFailure)).sort(better);
+    const choices = labInputs.trainingDataChoices(inventory, request.type);
+    const evaluated = choices.flatMap((d) => options.flatMap((a) => search(inventory, request, a, hardware, d)));
+    const feasible = (list) => list.filter(feasibleUnder(maxFailure)).map((c) => ({ ...c, deployed: priced(c, inventory, request).projection }));
+    let ok = feasible(evaluated).sort(better);
+    for (let round = 0; ok.length && base.sizeAuto && round < REFINE_ROUNDS; round++) {
+      const tried = [...new Set(evaluated.concat(ok).map((c) => c.settings.shape.paramsB))];
+      const finer = refineAroundBest(inventory, request, options, hardware, choices, ok[0].settings.shape.paramsB, tried);
+      evaluated.push(...finer);
+      ok = ok.concat(feasible(finer)).sort(better);
+    }
     if (ok.length === 0) {
       const nearest = evaluated.reduce((a, b) => (b.projection.RequiredVramGb < a.projection.RequiredVramGb ? b : a));
       return { ...base, feasible: false, blocker: blockerOf(evaluated, maxFailure, data), nearest, limits: nearest.limits };
     }
     const best = priced(ok[0], inventory, request);
     return {
-      ...base, ...best, feasible: true, architectureChoice: best.settings.architecture, architecture: best.settings.shape,
+      ...base, ...best, feasible: true, data: best.settings.data, architectureChoice: best.settings.architecture, architecture: best.settings.shape,
       alternatives: bestPerShape(ok, ok[0]).slice(0, 3).map((c) => priced(c, inventory, request)),
       byArchitecture: bestPerArchitecture(ok, inventory, request),
+      byDataset: bestPerDataset(ok, inventory, request),
     };
   }
 

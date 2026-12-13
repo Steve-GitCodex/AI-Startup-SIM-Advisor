@@ -19,7 +19,7 @@ test("money tab tells you to switch coins, flags a starved service and escapes n
   assert.match(html, /\$639 more per day/);
   assert.match(html, /short <b>50 CU<\/b>/);
   assert.match(html, /&lt;Svc&gt;/);
-  assert.match(html, /You get <b>13 requests a day<\/b>/);
+  assert.match(html, /You get <b>17 requests a day<\/b>/);
 });
 
 test("money tab handles a save with no mining or services", () => {

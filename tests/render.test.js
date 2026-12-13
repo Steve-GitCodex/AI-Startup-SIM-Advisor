@@ -37,7 +37,7 @@ test("precision tab marks options that don't fit", async () => {
   const result = optimizer.recommend(inv, { type: "LLM", targetParamsB: 30, precision: "Auto" });
   const html = panels.precisionHtml(result);
   assert.match(html, /short [\d.]+ GB/);
-  assert.match(html, /earns the most IP/);
+  assert.match(html, /most IP per GB of serving VRAM/);
 });
 
 test("data tab shows the lab's dataset, its sliders and every kind of data", async () => {
@@ -64,4 +64,11 @@ test("a blocked plan shows no settings to copy", async () => {
   const html = render.planHtml(request, optimizer.recommend(inv, request), inv, []);
   assert.match(html, /^<div class="verdict bad">/);
   assert.doesNotMatch(html, /Set in the AI Lab/);
+});
+
+test("clarity target reads with two decimals like the game's slider", async () => {
+  const inv = await loadInventory();
+  const result = optimizer.recommend(inv, { type: "Speech", targetParamsB: 1 });
+  const clarity = render.labSettings("Speech", result).find((r) => r.label === "Clarity Target").value;
+  assert.match(clarity, /^0\.\d\d$/);
 });

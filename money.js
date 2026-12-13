@@ -20,7 +20,7 @@
     2: { name: "Enterprise", order: 4 },
   };
   const QUALITY_CHURN_PER_DAY = 0.08;
-  const MAX_REQUESTS = 40;
+  const MAX_REQUESTS = 50;
 
   function requestReward(sizeMb) {
     const s = Math.max(0.01, sizeMb);
@@ -31,7 +31,7 @@
   }
 
   function requestQuota(facilityLevel, ip, unlockedMethods = 1) {
-    const base = facilityLevel >= 1 ? facilityLevel + 11 : 12;
+    const base = facilityLevel >= 1 ? facilityLevel + 15 : 16;
     const fromIp = Math.floor(Math.sqrt(Math.max(0, ip) / 100));
     const fromMethods = unlockedMethods >= 1 ? unlockedMethods - 1 : 0;
     return Math.min(MAX_REQUESTS, Math.max(1, base + fromIp + fromMethods));

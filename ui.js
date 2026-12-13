@@ -1,5 +1,5 @@
 (function (root) {
-  const { saveReader, saveSource, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices, gameVersion } = root.AISS;
+  const { saveReader, saveSource, cooling, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices, gameVersion } = root.AISS;
   const SERVICES_KEY = "aiss-advisor-services";
   const TAB_KEY = "aiss-advisor-tab";
   let activeTab = location.hash.slice(1) || localStorage.getItem(TAB_KEY) || "plan";
@@ -15,7 +15,7 @@
   let manualFile = false;
 
   function showSave(save, label, isNewPlaythrough) {
-    inventory = saveReader.extractInventory(save);
+    inventory = cooling.withInferred(saveReader.extractInventory(save));
     moneyView = money.analyze(save);
     serviceSetup = servicePlanner.readSetup(save, inventory.installed);
     serviceOptions = savedServiceOptions() || servicePlanner.defaultOptions(serviceSetup);

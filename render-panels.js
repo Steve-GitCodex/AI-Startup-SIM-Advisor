@@ -46,14 +46,26 @@
   function usedDataHtml(type, d) {
     if (!d.available) return `<p class="muted">No ${escapeHtml(modelTypes.DOMAIN_LABELS[modelTypes.get(type).domain])} data collected yet.</p>`;
     const rows = Object.entries(TIER_LABELS).map(([t, label]) => `<tr><th>${label}</th><td>${fmt(d.available[t], 1)} MB</td><td>${fmt(d.tierPct[t])}%</td><td>${fmt(d[t], 1)} MB</td></tr>`).join("");
-    const source = d.fromLab ? "the dataset selected in your AI Lab" : "your largest compatible dataset";
-    return `<p><b>${escapeHtml(d.profileId)}</b> <span class="muted">(${source})</span> · quality ${quality(formulas.averagePotency(d.bronzeMb, d.silverMb, d.goldMb))}</p>
+    return `<p><b>${escapeHtml(d.profileId)}</b> <span class="muted">(${dataSource(d)})</span> · quality ${quality(formulas.averagePotency(d.bronzeMb, d.silverMb, d.goldMb))}</p>
       <table class="data"><thead><tr><th>Grade</th><th>Have</th><th>Slider</th><th>Used</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
+  function dataSource(d) {
+    if (d.fromLab) return "the dataset selected in your AI Lab";
+    if (d.options.length < 2) return "your only compatible dataset";
+    return d.labProfileId ? `select it in the AI Lab instead of ${escapeHtml(d.labProfileId)}` : "select it in the AI Lab";
+  }
+
+  function datasetChoicesHtml(result) {
+    if (!result.byDataset || result.byDataset.length < 2) return "";
+    const rows = result.byDataset.map((c) => `<tr><th>${escapeHtml(c.settings.data.profileId)}</th><td>${fmt(sum(c.settings.data.available), 1)} MB</td><td>+${fmt(c.projection.TotalIpGain)}</td><td>${pct(c.projection.FailureChance)}</td></tr>`).join("");
+    return `<p class="small muted">The AI Lab trains on one dataset at a time. Best run on each:</p>
+      <table class="data"><thead><tr><th>Dataset</th><th>Have</th><th>IP</th><th>Failure</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
   function dataHtml(inventory, type, result) {
-    const all = dataQuality.summary(inventory.datasets).map((d) => `<tr><th>${escapeHtml(d.label)}</th><td>${tierBar(d.tiers, d.totalMb)}</td><td>${fmt(d.totalMb, 1)} MB</td><td>${quality(d.strength)}</td></tr>`).join("");
-    return `<div class="panel-box"><h3>Data for this run</h3>${usedDataHtml(type, result.data)}</div>
+    const all = dataQuality.byProfile(inventory.packs).map((d) => `<tr><th>${escapeHtml(d.profileId)}</th><td>${tierBar(d.tiers, d.totalMb)}</td><td>${fmt(d.totalMb, 1)} MB</td><td>${quality(d.strength)}</td></tr>`).join("");
+    return `<div class="panel-box"><h3>Data for this run</h3>${usedDataHtml(type, result.data)}${datasetChoicesHtml(result)}</div>
       <div class="panel-box"><h3>All your data</h3>
         <table class="data bars"><thead><tr><th>Kind</th><th>Mix</th><th>Total</th><th>Quality</th></tr></thead><tbody>${all || `<tr><td colspan="4" class="muted">No data collected yet.</td></tr>`}</tbody></table></div>
       <details class="fold"><summary>How data grades work</summary><p class="small">Bronze is raw data (strength 100), Silver is refined (300) and Gold is the best (800).
@@ -103,21 +115,24 @@
       <p class="muted small">The game's multipliers on a run's IP, training time and training VRAM.</p></div>`;
   }
 
+  function precisionWhy(result) {
+    const label = escapeHtml(formulas.PRECISION[result.precision].label);
+    if (result.notDeployed) return `<b>${label}</b>: this model won't serve customers, so serving VRAM never matters and full precision gives the most IP (43% more than 4-bit).`;
+    if (result.precisionAuto) return `<b>${label}</b> gives the most IP per GB of serving VRAM. 8-bit gives 26% more IP but holds twice the VRAM, and FP16 gives 43% more for four times the VRAM, for as long as the model is deployed. If you're training this model only for IP and won't deploy it, choose "just for IP" instead.`;
+    return `You picked <b>${label}</b>.`;
+  }
+
   function precisionHtml(result) {
     if (!result.feasible) return `<div class="panel-box"><p class="muted">Pick a model that can train first.</p></div>`;
     const rows = result.precisionOptions.map((o) => {
       const p = formulas.PRECISION[o.precision];
       const left = !o.fits ? `<span class="bad">short ${fmt(-o.leftGb, 1)} GB</span>`
         : `<span class="${o.keepsTraining ? "good" : "warn"}">${fmt(o.leftGb, 1)} GB</span>`;
-      return `<tr${o.precision === result.precision ? " class=\"chosen\"" : ""}><td>${escapeHtml(p.label)}</td><td>+${fmt(o.ipGain)}</td><td>${fmt(o.vramGb, 1)} GB</td><td>${left}</td></tr>`;
+      return `<tr${o.precision === result.precision ? " class=\"chosen\"" : ""}><td>${escapeHtml(p.label)}</td><td>+${fmt(o.ipGain)}</td><td>${fmt(o.vramGb, 1)} GB</td><td>${fmt(o.ipGain / o.vramGb)}</td><td>${left}</td></tr>`;
     }).join("");
-    const label = escapeHtml(formulas.PRECISION[result.precision].label);
-    const why = result.precisionAuto
-      ? `<b>${label}</b> earns the most IP while leaving enough VRAM to train another model this size while it serves.`
-      : `You picked <b>${label}</b>.`;
-    return `<div class="panel-box"><p>${why}</p>
-      <table class="data"><thead><tr><th>Precision</th><th>IP</th><th>Serving VRAM</th><th>VRAM left</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="muted small">Precision only changes the run's IP and the VRAM the model needs when it serves customers, not training time or risk.</p></div>`;
+    return `<div class="panel-box"><p>${precisionWhy(result)}</p>
+      <table class="data"><thead><tr><th>Precision</th><th>IP</th><th>Serving VRAM</th><th>IP per serving GB</th><th>VRAM left</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="muted small">Precision is fixed when you train. It changes the run's IP (which is also what your company gains) and the VRAM the model holds for as long as it serves customers. It doesn't change training time, training VRAM or risk.</p></div>`;
   }
 
   function limitsHtml(type, limits) {
@@ -134,6 +149,11 @@
     return `<p>The AI Lab has <b>${fmt(hw.available.cu)} CU</b> and <b>${fmt(hw.available.vramGb, 0)} GB</b> available (${source}). Its compute slider is at <b>${fmt(hw.cuPct)}%</b>, so training gets ${fmt(hw.cu)} CU and about ${fmt(hw.vramGb, 0)} GB.</p>`;
   }
 
+  function coolingHtml(cooling) {
+    if (!cooling || cooling.quality >= 1) return "";
+    return `<p class="warn">Cooling covers only <b>${pct(cooling.quality)}</b> of your GPUs' heat (from the game's last AI Lab forecast). Poor cooling lowers training stability, which raises instability and failure risk. Add cooling to bring it to 100%.</p>`;
+  }
+
   function hardwareHtml(inventory, result) {
     const byModel = new Map();
     for (const g of inventory.gpus) {
@@ -144,7 +164,7 @@
       .map(([name, e]) => `<tr><td>${escapeHtml(name)}</td><td>${e.count}</td><td>${fmt(e.cu)}</td><td>${fmt(e.vramGb)}</td></tr>`).join("");
     const spare = inventory.spareGpus.count
       ? `<p class="warn">${inventory.spareGpus.count} GPU${inventory.spareGpus.count === 1 ? " isn't" : "s aren't"} mounted in a rack.</p>` : "";
-    return `<div class="panel-box"><p>Installed <b>${fmt(inventory.installed.cu)} CU</b> and <b>${fmt(inventory.installed.vramGb)} GB</b>. Services reserve ${fmt(inventory.reserved.cu)} CU and ${fmt(inventory.reserved.vramGb)} GB.</p>${spare}
+    return `<div class="panel-box"><p>Installed <b>${fmt(inventory.installed.cu)} CU</b> and <b>${fmt(inventory.installed.vramGb)} GB</b>. Services reserve ${fmt(inventory.reserved.cu)} CU and ${fmt(inventory.reserved.vramGb)} GB.</p>${spare}${coolingHtml(inventory.cooling)}
       <table class="data"><thead><tr><th>GPU</th><th>Count</th><th>CU</th><th>GB</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="muted">No GPUs installed.</td></tr>`}</tbody></table>${trainingHardwareLine(result.hardware)}</div>
       <div class="panel-box">${limitsHtml(result.type, result.limits)}</div>`;
   }

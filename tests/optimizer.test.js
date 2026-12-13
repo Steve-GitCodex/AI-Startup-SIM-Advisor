@@ -81,15 +81,15 @@ test("deployment precision scales IP only", async () => {
   assert.ok(fp16.serving.vramGb > fourBit.serving.vramGb);
 });
 
-test("auto precision prefers room to keep training, else the smallest serving footprint", async () => {
+test("auto precision serves at 4-bit even with VRAM to spare; a model kept only for IP trains at FP16", async () => {
   const inv = await loadInventory();
   const roomy = optimizer.recommend(withVram(inv, 2000), { type: "LLM", targetParamsB: 30, precision: "Auto" });
-  assert.strictEqual(roomy.precision, "Float16");
+  assert.strictEqual(roomy.precision, "FourBit");
+  const ipOnly = optimizer.recommend(withVram(inv, 2000), { type: "LLM", targetParamsB: 30, precision: "IpOnly" });
+  assert.strictEqual(ipOnly.precision, "Float16");
+  assert.strictEqual(ipOnly.notDeployed, true);
   const tight = optimizer.recommend(withVram(inv, 120), { type: "LLM", targetParamsB: 30, precision: "Auto" });
   if (!tight.feasible) return;
-  const keeps = tight.precisionOptions.find((o) => o.keepsTraining);
-  const fits = tight.precisionOptions.find((o) => o.fits);
-  assert.strictEqual(tight.precision, (keeps || fits || tight.precisionOptions.at(-1)).precision);
   const ips = tight.precisionOptions.map((o) => o.ipGain);
   assert.ok(Math.abs(ips[1] / ips[0] - 0.88) < 1e-9 && Math.abs(ips[2] / ips[0] - 0.7) < 1e-9);
 });
@@ -126,4 +126,34 @@ test("Edge is refused without its research or on Multimodal", async () => {
   assert.ok(!inv.research.includes("METHOD_EDGE_HUMAN"));
   assert.strictEqual(optimizer.recommend(inv, { type: "LLM", edge: true }).blocker, "edge-locked");
   assert.strictEqual(optimizer.recommend(withEdge(inv), { type: "Multimodal", edge: true }).blocker, "edge-locked");
+});
+
+const withSpeechData = (inv) => ({
+  ...inv,
+  lastRun: { ...inv.lastRun, type: "Speech", dataset: "audio.speech", tierPct: { bronzeMb: 100, silverMb: 100, goldMb: 100 } },
+  packs: [
+    { profileId: "audio.speech", domain: "speech", tier: "bronzeMb", mb: 1 },
+    { profileId: "audio.general", domain: "speech", tier: "goldMb", mb: 40 },
+  ],
+});
+
+test("speech plans try every speech dataset, since the lab trains on one at a time", async () => {
+  const inv = withSpeechData(await loadInventory());
+  const result = optimizer.recommend(inv, { type: "Speech" });
+  assert.strictEqual(result.feasible, true);
+  assert.deepStrictEqual(result.byDataset.map((c) => c.settings.data.profileId).sort(), ["audio.general", "audio.speech"]);
+  assert.strictEqual(result.data.profileId, "audio.general");
+  assert.strictEqual(result.data.goldMb, 40);
+  assert.strictEqual(result.data.bronzeMb, 0);
+  assert.strictEqual(result.data.fromLab, false);
+});
+
+test("auto size also tries sizes between its coarse steps, ranked by deployed IP", async () => {
+  const inv = await loadInventory();
+  const auto = optimizer.recommend(inv, { type: "Vision" });
+  assert.strictEqual(auto.feasible, true);
+  for (const size of [10, 17, 20, 24, 40]) {
+    const manual = optimizer.recommend(inv, { type: "Vision", targetParamsB: size });
+    if (manual.feasible) assert.ok(optimizer.score(auto.projection) >= optimizer.score(manual.projection) * 0.97, String(size));
+  }
 });

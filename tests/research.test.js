@@ -30,3 +30,13 @@ test("research multipliers are not held to the architecture clamps", () => {
   const out = research.applyResearch(p, { ip: 1, time: 1, vram: 0.2, failure: 0 }, 100);
   assert.ok(Math.abs(out.RequiredVramGb - 10) < 1e-9);
 });
+
+test("research output uses the game's clamps for quality, loss and stability", () => {
+  const p = { TotalIpGain: 100, BaseIpGain: 80, QualityMultiplier: 0.5, FinalLossEstimate: 0.6, EstimatedSeconds: 60, RequiredVramGb: 50, VramPressure: 0.5, FailureChance: 0.2, InstabilityRisk: 0.3, StabilityMargin: 0.7 };
+  const out = research.applyResearch(p, { ip: 0.04, time: 1, vram: 1, failure: 0.4 }, 100);
+  assert.strictEqual(out.QualityMultiplier, 0.1);
+  assert.strictEqual(out.FinalLossEstimate, 1);
+  assert.ok(Math.abs(out.InstabilityRisk - 0.7) < 1e-9);
+  assert.ok(Math.abs(out.StabilityMargin - 0.3) < 1e-9);
+  assert.ok(Math.abs(out.FailureChance - 0.6) < 1e-9);
+});

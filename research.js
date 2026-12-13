@@ -51,7 +51,14 @@
 
   function applyResearch(projection, mods, totalVramGb) {
     const shaped = architectures.scale(projection, mods, totalVramGb);
-    return { ...shaped, FailureChance: clamp(shaped.FailureChance + mods.failure, 0, 1) };
+    return {
+      ...shaped,
+      QualityMultiplier: clamp(shaped.QualityMultiplier, 0.1, 2),
+      FinalLossEstimate: clamp(shaped.FinalLossEstimate, 0.001, 1),
+      InstabilityRisk: clamp(projection.InstabilityRisk + mods.failure, 0, 1),
+      StabilityMargin: clamp(projection.StabilityMargin - mods.failure, 0, 1),
+      FailureChance: clamp(shaped.FailureChance + mods.failure, 0, 1),
+    };
   }
 
   ns.research = { EFFECTS, NONE, modifiers, multiGpuEfficiency, applyResearch };

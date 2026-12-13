@@ -18,6 +18,17 @@
 
   const summary = (datasets) => Object.entries(datasets).filter(([, d]) => sumTiers(d) > 0.001).map(([domain, d]) => describe(domain, d));
 
+  function byProfile(packs) {
+    const groups = new Map();
+    for (const p of packs || []) {
+      const g = groups.get(p.profileId) || { domain: p.domain, tiers: { ...EMPTY } };
+      g.tiers[p.tier] += p.mb;
+      groups.set(p.profileId, g);
+    }
+    return [...groups].filter(([, g]) => sumTiers(g.tiers) > 0.001)
+      .map(([profileId, g]) => ({ ...describe(g.domain, g.tiers), profileId }));
+  }
+
   function forModel(datasets, type) {
     const def = modelTypes.get(type);
     const sources = Object.entries({ [def.domain]: 1, ...def.transfers }).map(([domain, efficiency]) => ({
@@ -35,6 +46,6 @@
     return "Poor";
   }
 
-  ns.dataQuality = { summary, forModel, rating, MAX_STRENGTH: 800 };
+  ns.dataQuality = { summary, byProfile, forModel, rating, MAX_STRENGTH: 800 };
   if (typeof module !== "undefined") module.exports = ns.dataQuality;
 })(globalThis);
