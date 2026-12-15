@@ -18,7 +18,7 @@ test("targets are only the model type's three sliders; depth, width and data tie
 test("pointFor maps min, middle and max onto the calibrated track", () => {
   const cal = { left: 100, right: 500, y: 300 };
   const at = (value) => applyTargets.pointFor(cal, { name: "Depth", value, min: 0, max: 100 });
-  assert.deepStrictEqual([at(0), at(50), at(100)], [{ x: 100, y: 300 }, { x: 300, y: 300 }, { x: 500, y: 300 }]);
+  assert.deepStrictEqual([at(0), at(50), at(100)], [{ x: 102, y: 300 }, { x: 302, y: 300 }, { x: 500, y: 300 }]);
 });
 
 test("a value above the VRAM cap is clamped to the cap", () => {
@@ -63,8 +63,8 @@ test("a cap below the minimum does not push the value under the minimum", () => 
 test("pointFor shifts clicks inward by the slider's learned inset", () => {
   const cal = { left: 0, right: 1000, y: 5, inset: 0.02 };
   const at = (value) => applyTargets.pointFor(cal, { name: "Epochs", value, min: 0, max: 100 }).x;
-  assert.strictEqual(at(0), 20);
-  assert.strictEqual(at(50), 500);
+  assert.strictEqual(at(0), 24);
+  assert.strictEqual(at(50), 504);
   assert.strictEqual(at(100), 980);
 });
 
@@ -88,4 +88,12 @@ test("tune leaves sliders alone when the game showed the target, and ignores non
   const sliders = { Epochs: { left: 0, right: 1000, y: 5 } };
   assert.deepStrictEqual(applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: 30 }]).Epochs, { left: 0, right: 1000, y: 5 });
   assert.deepStrictEqual(applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: "x" }, { name: "Nope", target: 1, shown: 2 }]).Epochs, { left: 0, right: 1000, y: 5 });
+});
+
+test("pointFor aims a little past the value so a game that rounds down still lands on it", () => {
+  const cal = { left: 0, right: 990, y: 5 };
+  assert.strictEqual(applyTargets.pointFor(cal, { name: "Epochs", value: 30, min: 1, max: 100 }).x, Math.round(29.45 * 10));
+  assert.strictEqual(applyTargets.pointFor(cal, { name: "Epochs", value: 100, min: 1, max: 100 }).x, 990);
+  const batch = applyTargets.pointFor({ left: 0, right: 1008, y: 5 }, { name: "Batch Size", value: 32, min: 16, max: 1024 }).x;
+  assert.strictEqual(batch, Math.round(16 + 0.45 * 16));
 });

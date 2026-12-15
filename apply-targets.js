@@ -29,13 +29,16 @@
   }
 
   const MAX_INSET = 0.2;
+  const ROUND_DOWN_MARGIN = 0.45;
+  const GAME_STEP = { "Batch Size": 16 };
   const insetOf = (calibration) => (Number.isFinite(calibration.inset) ? calibration.inset : 0);
   const shareOf = (value, min, max) => (max > min ? (value - min) / (max - min) : 0);
 
   function pointFor(calibration, t) {
     if (![t.value, t.min, t.max, calibration.left, calibration.right, calibration.y].every(Number.isFinite)) return null;
     const inset = insetOf(calibration);
-    const share = inset + clampTo(shareOf(t.value, t.min, t.max), 0, 1) * (1 - 2 * inset);
+    const aim = t.value >= t.max ? t.max : t.value + ROUND_DOWN_MARGIN * (GAME_STEP[t.name] || 1);
+    const share = inset + clampTo(shareOf(aim, t.min, t.max), 0, 1) * (1 - 2 * inset);
     return { x: Math.round(calibration.left + share * (calibration.right - calibration.left)), y: Math.round(calibration.y) };
   }
 
