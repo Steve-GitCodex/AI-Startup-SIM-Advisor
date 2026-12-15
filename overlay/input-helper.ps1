@@ -20,6 +20,12 @@ public static class AdvisorInput {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr pid);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool attach);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hwnd);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int cmd);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
 
   const uint LEFTDOWN = 0x0002, LEFTUP = 0x0004;
 
@@ -60,9 +66,19 @@ public static class AdvisorInput {
   public static bool FocusGame(string processName) {
     var h = GameWindow(processName);
     if (h == IntPtr.Zero) return false;
-    keybd_event(0x12, 0, 0, UIntPtr.Zero);
-    keybd_event(0x12, 0, 2, UIntPtr.Zero);
-    return SetForegroundWindow(h);
+    if (IsIconic(h)) ShowWindow(h, 9);
+    uint me = GetCurrentThreadId();
+    uint front = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
+    bool attached = front != 0 && front != me && AttachThreadInput(me, front, true);
+    try {
+      keybd_event(0x12, 0, 0, UIntPtr.Zero);
+      keybd_event(0x12, 0, 2, UIntPtr.Zero);
+      BringWindowToTop(h);
+      SetForegroundWindow(h);
+    } finally {
+      if (attached) AttachThreadInput(me, front, false);
+    }
+    return GetForegroundWindow() == h;
   }
 
   public static string Game(string processName) {

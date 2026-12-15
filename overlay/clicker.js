@@ -5,6 +5,7 @@ const DRIFT_PX = 40;
 const RECT_TOLERANCE_PX = 2;
 const DEFAULT_DELAY_MS = 60;
 const FOCUS_SETTLE_MS = 150;
+const FOCUS_TRIES = 4;
 const SEND_TIMEOUT_MS = 5000;
 const WAIT_CLICK_TIMEOUT_MS = 120000;
 
@@ -59,6 +60,16 @@ async function press(helper, point, mode) {
   return helper.send({ cmd: "click", x: point.x, y: point.y });
 }
 
+async function ensureFocus(helper, delayMs) {
+  let game = await helper.send({ cmd: "game" });
+  for (let i = 0; !game.error && !game.foreground && i < FOCUS_TRIES; i++) {
+    await helper.send({ cmd: "focusGame" });
+    if (delayMs) await sleep(FOCUS_SETTLE_MS * (i + 1));
+    game = await helper.send({ cmd: "game" });
+  }
+  return game;
+}
+
 async function runApply({ helper, points, hideOverlay, showOverlay, rect = null, mode = "click", delayMs = DEFAULT_DELAY_MS }) {
   if (!points.length || points.some((p) => !isPoint(p))) return { done: 0, aborted: true, reason: "nothing-to-apply" };
   const start = await helper.send({ cmd: "cursor" });
@@ -66,21 +77,14 @@ async function runApply({ helper, points, hideOverlay, showOverlay, rect = null,
   await hideOverlay();
   let done = 0;
   let expected = start;
+  let userTookOver = false;
   const stop = (reason) => ({ done, aborted: true, reason });
   try {
-    let game = await helper.send({ cmd: "game" });
-    if (game.error) return stop("helper-error");
-    if (!game.foreground) {
-      await helper.send({ cmd: "focusGame" });
-      if (delayMs) await sleep(FOCUS_SETTLE_MS);
-      game = await helper.send({ cmd: "game" });
-      if (!game.foreground) return stop("game-not-focused");
-    }
     for (const point of points) {
       const now = await helper.send({ cmd: "cursor" });
       if (!isPoint(now)) return stop("helper-error");
-      if (drifted(now, expected)) return stop("mouse-moved");
-      const g = await helper.send({ cmd: "game" });
+      if (drifted(now, expected)) { userTookOver = true; return stop("mouse-moved"); }
+      const g = await ensureFocus(helper, delayMs);
       if (g.error) return stop("helper-error");
       if (!g.foreground) return stop("game-not-focused");
       if (rect && !sameRect(g.rect, rect)) return stop("window-moved");
@@ -91,9 +95,10 @@ async function runApply({ helper, points, hideOverlay, showOverlay, rect = null,
       if (delayMs) await sleep(delayMs);
     }
     const last = await helper.send({ cmd: "cursor" });
-    if (isPoint(last) && !drifted(last, expected)) await helper.send({ cmd: "setCursor", x: start.x, y: start.y });
+    if (isPoint(last) && drifted(last, expected)) userTookOver = true;
     return { done, aborted: false };
   } finally {
+    if (!userTookOver) await helper.send({ cmd: "setCursor", x: start.x, y: start.y }).catch(() => {});
     await showOverlay();
   }
 }

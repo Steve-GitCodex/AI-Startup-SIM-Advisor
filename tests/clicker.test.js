@@ -2,19 +2,22 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { runApply } = require("../overlay/clicker.js");
 
-function fakeHelper({ foreground = true, focusWorks = true, driftAfter = Infinity, driftPx = 50 } = {}) {
+function fakeHelper({ foreground = true, focusWorks = true, driftAfter = Infinity, driftPx = 50, focusAfterTries = 1, loseFocusAfter = Infinity } = {}) {
   const clicks = [];
   let front = foreground;
+  let tries = 0;
   let cursor = { x: 5, y: 5 };
   const helper = {
     clicks,
+    cursor: () => cursor,
     async send(cmd) {
       if (cmd.cmd === "game") return { hwnd: 1, rect: [0, 0, 100, 100], foreground: front };
-      if (cmd.cmd === "focusGame") { if (focusWorks) front = true; return { ok: focusWorks }; }
+      if (cmd.cmd === "focusGame") { tries++; if (focusWorks && tries >= focusAfterTries) front = true; return { ok: front }; }
       if (cmd.cmd === "cursor") return { ...cursor };
       if (cmd.cmd === "setCursor") { cursor = { x: cmd.x, y: cmd.y }; return { ok: true }; }
       if (cmd.cmd === "click") {
         clicks.push([cmd.x, cmd.y]);
+        if (clicks.length === loseFocusAfter) front = false;
         cursor = clicks.length >= driftAfter ? { x: cmd.x + driftPx, y: cmd.y } : { x: cmd.x, y: cmd.y };
         return { ok: true };
       }
@@ -109,4 +112,24 @@ test("moving the mouse after the last click still counts as done", async () => {
   const helper = fakeHelper({ driftAfter: 3 });
   const r = await runApply({ helper, points: POINTS, delayMs: 0, ...overlay() });
   assert.deepStrictEqual(r, { done: 3, aborted: false });
+});
+
+test("keeps trying to bring the game forward when Windows refuses the first time", async () => {
+  const helper = fakeHelper({ foreground: false, focusAfterTries: 3 });
+  const r = await runApply({ helper, points: POINTS, delayMs: 0, ...overlay() });
+  assert.deepStrictEqual(r, { done: 3, aborted: false });
+});
+
+test("brings the game back if it loses focus mid-run instead of giving up", async () => {
+  const helper = fakeHelper({ loseFocusAfter: 1 });
+  const r = await runApply({ helper, points: POINTS, delayMs: 0, ...overlay() });
+  assert.deepStrictEqual(r, { done: 3, aborted: false });
+});
+
+test("puts the cursor back where the user had it when a run fails", async () => {
+  const helper = fakeHelper();
+  const base = helper.send;
+  helper.send = async (cmd) => (cmd.cmd === "click" && helper.clicks.length === 1 ? (helper.clicks.push([cmd.x, cmd.y]), { error: "boom" }) : base(cmd));
+  await runApply({ helper, points: POINTS, delayMs: 0, ...overlay() });
+  assert.deepStrictEqual(helper.cursor(), { x: 5, y: 5 });
 });
