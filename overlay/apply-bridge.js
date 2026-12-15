@@ -2,7 +2,7 @@ const { BrowserWindow, ipcMain, screen } = require("electron");
 const path = require("node:path");
 const calibration = require("./calibration-store.js");
 const { runApply, startHelper } = require("./clicker.js");
-const { pointFor, sanitize } = require("../apply-targets.js");
+const { pointFor, sanitize, rowsFromButtons } = require("../apply-targets.js");
 
 const { escapeHtml } = require("../render.js");
 
@@ -11,9 +11,11 @@ const GUIDE_MS = 5000;
 const ADVISOR_ORIGIN = "http://localhost:47615/";
 const END_ERRORS = {
   "outside-game": "That click was outside the game window.",
-  reversed: "Do the LEFT (minimum) position first, then the RIGHT (maximum) one.",
+  reversed: "Click − first, then +.",
   "too-short": "Those two clicks are too close together.",
-  "not-level": "The two ends should be on the same height.",
+  "not-level": "− and + should be on the same row.",
+  "not-below": "That's not below the first slider. Click the last slider's −.",
+  "not-aligned": "Click the − button, in the same column as the first one.",
 };
 
 function registerApplyBridge({ file, hideOverlay, showOverlay, getMode }) {
@@ -61,35 +63,41 @@ function registerApplyBridge({ file, hideOverlay, showOverlay, getMode }) {
     await hideOverlay();
     const dip = await openGuide(game.rect);
     const show = (view) => guide.webContents.send("calibrate:show", view);
-    const sliders = {};
+    const ask = async (prompt, problem, step) => {
+      show({ prompt, hint: `${problem ? `${problem} ` : ""}Step ${step} of 3 · clicking them nudges the slider, Apply fixes it · Esc cancels` });
+      const p = await helper.send({ cmd: "waitClick" });
+      if (p.error || p.cancelled) throw Object.assign(new Error("stop"), { reason: p.cancelled ? "cancelled" : "helper-error" });
+      return p;
+    };
+    const top = targets[0].name;
+    const bottom = targets[targets.length - 1].name;
     try {
-      for (const t of targets) {
-        let problem = "";
-        for (;;) {
-          const ends = [];
-          for (const [side, value] of [["LEFT", "minimum"], ["RIGHT", "maximum"]]) {
-            show({
-              prompt: `Drag <b>${escapeHtml(t.name)}</b> all the way <b>${side}</b> (its ${value}), then <b>right-click</b> the centre of its knob`,
-              hint: `${problem ? `${problem} ` : ""}The knob sits at the end of the white bar. ${Object.keys(sliders).length + 1} of ${targets.length} · Esc cancels`,
-            });
-            const p = await helper.send({ cmd: "waitClick", button: "right" });
-            if (p.error || p.cancelled) { closeGuide(); return { ok: false, reason: p.cancelled ? "cancelled" : "helper-error" }; }
-            ends.push(p);
-          }
-          const bad = calibration.validateEnds(ends[0], ends[1], game.rect);
-          if (!bad) { sliders[t.name] = { left: ends[0].x, right: ends[1].x, y: Math.round((ends[0].y + ends[1].y) / 2) }; break; }
-          problem = END_ERRORS[bad];
-        }
+      let problem = "";
+      let minus, plus, last;
+      for (;;) {
+        minus = await ask(`Click the <b>−</b> button of <b>${escapeHtml(top)}</b> (the first slider)`, problem, 1);
+        plus = await ask(`Click the <b>+</b> button of <b>${escapeHtml(top)}</b>`, "", 2);
+        const bad = calibration.validateEnds(minus, plus, game.rect);
+        if (!bad) break;
+        problem = END_ERRORS[bad];
       }
-      const store = calibration.record(calibration.load(file), type, game.rect, sliders);
-      calibration.save(file, store);
+      problem = "";
+      for (;;) {
+        last = await ask(`Click the <b>−</b> button of <b>${escapeHtml(bottom)}</b> (the last slider)`, problem, 3);
+        const bad = calibration.validateLast(minus, last, game.rect);
+        if (!bad) break;
+        problem = END_ERRORS[bad];
+      }
+      const rows = rowsFromButtons(minus, plus, last, targets.length);
+      calibration.save(file, calibration.record(calibration.load(file), game.rect, rows));
+      const sliders = Object.fromEntries(targets.map((t, i) => [t.name, rows[i]]));
       const marks = targets.map((t) => ({ ...toLocal(pointFor(sliders[t.name], t), game.rect, dip), label: t.name }));
       show({ prompt: "Calibrated. The lines show where Apply will click.", hint: "Check they sit on the right spots.", marks });
       setTimeout(closeGuide, GUIDE_MS);
       return { ok: true };
     } catch (err) {
       closeGuide();
-      return { ok: false, reason: String(err.message || err) };
+      return { ok: false, reason: err.reason || String(err.message || err) };
     } finally {
       await showOverlay();
     }

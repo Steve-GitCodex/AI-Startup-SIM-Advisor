@@ -38,6 +38,18 @@
     return { x: Math.round(calibration.left + share * (calibration.right - calibration.left)), y: Math.round(calibration.y) };
   }
 
-  ns.applyTargets = { targets, sanitize, pointFor };
+  const BUTTON_GAP_LEFT = 20 / 1077.5;
+  const BUTTON_GAP_RIGHT = 18.5 / 1077.5;
+
+  function rowsFromButtons(minusFirst, plusFirst, minusLast, count) {
+    const span = plusFirst.x - minusFirst.x;
+    const left = minusFirst.x + BUTTON_GAP_LEFT * span;
+    const right = plusFirst.x - BUTTON_GAP_RIGHT * span;
+    const firstY = (minusFirst.y + plusFirst.y) / 2;
+    const gap = count > 1 ? (minusLast.y - firstY) / (count - 1) : 0;
+    return Array.from({ length: count }, (_, i) => ({ left, right, y: Math.round(firstY + gap * i) }));
+  }
+
+  ns.applyTargets = { targets, sanitize, pointFor, rowsFromButtons };
   if (typeof module !== "undefined") module.exports = ns.applyTargets;
 })(globalThis);

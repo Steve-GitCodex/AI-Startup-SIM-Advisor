@@ -71,3 +71,14 @@ test("pointFor puts the minimum on the min position and the maximum on the max p
 test("there is no tuning step any more", () => {
   assert.strictEqual(applyTargets.tune, undefined);
 });
+
+test("slider rows come from three button clicks: first row's − and +, last row's −", () => {
+  const rows = applyTargets.rowsFromButtons({ x: 265, y: 641 }, { x: 1343, y: 641 }, { x: 265, y: 807 }, 3);
+  assert.deepStrictEqual(rows.map((r) => r.y), [641, 724, 807]);
+  for (const r of rows) assert.ok(Math.abs(r.left - 285) <= 1 && Math.abs(r.right - 1325) <= 1);
+});
+
+test("rowsFromButtons scales the button-to-track gap with the slider's size", () => {
+  const [row] = applyTargets.rowsFromButtons({ x: 0, y: 0 }, { x: 2155, y: 0 }, { x: 0, y: 200 }, 3);
+  assert.ok(Math.abs(row.left - 40) <= 1 && Math.abs(row.right - (2155 - 37)) <= 1);
+});
