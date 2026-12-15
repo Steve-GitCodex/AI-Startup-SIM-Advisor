@@ -75,10 +75,27 @@ test("there is no tuning step any more", () => {
 test("slider rows come from three button clicks: first row's − and +, last row's −", () => {
   const rows = applyTargets.rowsFromButtons({ x: 265, y: 641 }, { x: 1343, y: 641 }, { x: 265, y: 807 }, 3);
   assert.deepStrictEqual(rows.map((r) => r.y), [641, 724, 807]);
-  for (const r of rows) assert.ok(Math.abs(r.left - 285) <= 1 && Math.abs(r.right - 1325) <= 1);
+  for (const r of rows) assert.ok(Math.abs(r.left - 286.5) <= 1 && Math.abs(r.right - 1326) <= 1);
 });
 
 test("rowsFromButtons scales the button-to-track gap with the slider's size", () => {
   const [row] = applyTargets.rowsFromButtons({ x: 0, y: 0 }, { x: 2155, y: 0 }, { x: 0, y: 200 }, 3);
-  assert.ok(Math.abs(row.left - 40) <= 1 && Math.abs(row.right - (2155 - 37)) <= 1);
+  assert.ok(Math.abs(row.left - 43) <= 1 && Math.abs(row.right - (2155 - 34)) <= 1);
+});
+
+test("the quarter-step aim uses each slider's own step, so fine sliders like Instruction Weight aren't pushed off", () => {
+  const cal = { left: 0, right: 2400, y: 5 };
+  const [weight] = applyTargets.sanitize("LLM", [{ name: "Instruction Weight", value: 1 }]);
+  assert.strictEqual(weight.step, 0.1);
+  assert.strictEqual(applyTargets.pointFor(cal, weight).x, Math.round((1.025 - 0.1) / 2.4 * 2400));
+  const [reward] = applyTargets.sanitize("RL", [{ name: "Reward Scale", value: 0.9 }]);
+  assert.strictEqual(applyTargets.pointFor({ left: 0, right: 490, y: 5 }, reward).x, Math.round((0.9025 - 0.5) / 0.49 * 490));
+});
+
+test("every model type's targets carry their slider step", async () => {
+  const inv = await loadInventory();
+  for (const type of Object.keys(aiLab.CATALOG)) {
+    const targets = applyTargets.targets(optimizer.recommend(inv, { type }), type);
+    for (const t of targets) assert.ok(t.step > 0, `${type} ${t.name}`);
+  }
 });

@@ -10,6 +10,8 @@ To release: bump `version.js` and `overlay/package.json` (a test fails if they d
 - Cash-aware Do next: free changes first, then architecture research ranked by IP per dollar (prices from the game's research catalog).
 - One-line strip window (Ctrl+Shift+S) and a status dot on the bubble.
 - Apply aims a quarter step past each value so both rounding and truncation land on it.
+- Apply's quarter-step aim now uses each slider's own step (0.1 for Instruction Weight, 0.01 for Reward Scale and Clarity Target); it was a flat 0.25, which pushed fine sliders far off.
+- Button-to-track gap nudged 1.5px inward after an in-game check (Batch Size landed 34 for 32, Input Resolution 1455 for 1448).
 - Calibration is three clicks (first slider's − and +, last slider's −) and covers every model type; track ends and rows are derived from the buttons. Older calibrations are discarded; calibrate once more.
 - Long architecture names get their own row in the settings grid instead of running into Depth.
 - Apply switches to the game more reliably: it retries the focus switch (restoring a minimized game window), and if the game loses focus between sliders it brings it back instead of stopping.

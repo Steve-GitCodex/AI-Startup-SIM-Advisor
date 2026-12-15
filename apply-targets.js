@@ -6,26 +6,26 @@
   const TIERS = [["Bronze", "bronzeMb"], ["Silver", "silverMb"], ["Gold", "goldMb"]];
   const clampTo = (value, min, max) => Math.min(max, Math.max(min, value));
 
-  function target(name, value, min, max, cap = max) {
-    return { name, value: clampTo(value, min, Math.max(min, Math.min(max, cap))), min, max };
+  function target({ name, min, max, step }, value, cap = max) {
+    return { name, value: clampTo(value, min, Math.max(min, Math.min(max, cap))), min, max, step };
   }
 
   function ranges(type) {
-    return new Map(aiLab.sliders(type).map((s) => [s.name, { min: s.min, max: s.max }]));
+    return new Map(aiLab.sliders(type).map((s) => [s.name, s]));
   }
 
   function sanitize(type, list) {
     const known = ranges(type);
     return (Array.isArray(list) ? list : [])
       .filter((t) => t && known.has(t.name) && typeof t.value === "number" && Number.isFinite(t.value))
-      .map((t) => ({ ...target(t.name, t.value, known.get(t.name).min, known.get(t.name).max) }));
+      .map((t) => target(known.get(t.name), t.value));
   }
 
   function targets(result, type) {
     if (!result || !result.feasible) return [];
     const maxima = (result.limits && result.limits.maxima) || {};
     const params = result.settings.parameters;
-    return aiLab.sliders(type).map((s) => target(s.name, params[s.name], s.min, s.max, maxima[s.name] ?? s.max));
+    return aiLab.sliders(type).map((s) => target(s, params[s.name], maxima[s.name] ?? s.max));
   }
 
   const STEP_MARGIN = 0.25;
@@ -33,13 +33,13 @@
 
   function pointFor(calibration, t) {
     if (![t.value, t.min, t.max, calibration.left, calibration.right, calibration.y].every(Number.isFinite)) return null;
-    const aim = t.value >= t.max ? t.max : t.value + STEP_MARGIN;
+    const aim = t.value >= t.max ? t.max : t.value + STEP_MARGIN * (t.step > 0 ? t.step : 1);
     const share = clampTo(shareOf(aim, t.min, t.max), 0, 1);
     return { x: Math.round(calibration.left + share * (calibration.right - calibration.left)), y: Math.round(calibration.y) };
   }
 
-  const BUTTON_GAP_LEFT = 20 / 1077.5;
-  const BUTTON_GAP_RIGHT = 18.5 / 1077.5;
+  const BUTTON_GAP_LEFT = 21.5 / 1077.5;
+  const BUTTON_GAP_RIGHT = 17 / 1077.5;
 
   function rowsFromButtons(minusFirst, plusFirst, minusLast, count) {
     const span = plusFirst.x - minusFirst.x;
