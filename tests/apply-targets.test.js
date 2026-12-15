@@ -59,3 +59,33 @@ test("a cap below the minimum does not push the value under the minimum", () => 
   const epochs = applyTargets.targets(result, "Speech").find((t) => t.name === "Epochs");
   assert.ok(epochs.value >= epochs.min);
 });
+
+test("pointFor shifts clicks inward by the slider's learned inset", () => {
+  const cal = { left: 0, right: 1000, y: 5, inset: 0.02 };
+  const at = (value) => applyTargets.pointFor(cal, { name: "Epochs", value, min: 0, max: 100 }).x;
+  assert.strictEqual(at(0), 20);
+  assert.strictEqual(at(50), 500);
+  assert.strictEqual(at(100), 980);
+});
+
+test("tune learns the inset from what the game showed and then hits the target", () => {
+  const sliders = { Epochs: { left: 224, right: 1262, y: 595 }, "Batch Size": { left: 224, right: 1262, y: 679 }, "Input Resolution": { left: 224, right: 1262, y: 762 } };
+  const readings = [
+    { name: "Epochs", target: 30, shown: 29 },
+    { name: "Batch Size", target: 32, shown: 16 },
+    { name: "Input Resolution", target: 1448, shown: 1423 },
+  ];
+  const tuned = applyTargets.tune("Vision", sliders, readings);
+  assert.ok(tuned.Epochs.inset > 0.005 && tuned.Epochs.inset < 0.05);
+  assert.ok(tuned["Input Resolution"].inset > 0.005 && tuned["Input Resolution"].inset < 0.05);
+  assert.ok(tuned["Batch Size"].inset > 0.005, "a slider stuck at its minimum borrows the others' inset");
+  const game = (cal, min, max, x) => min + (max - min) * (((x - cal.left) / (cal.right - cal.left) - 0.023) / 0.954);
+  const x = applyTargets.pointFor(tuned["Input Resolution"], { name: "Input Resolution", value: 1448, min: 128, max: 4096 }).x;
+  assert.ok(Math.abs(game(tuned["Input Resolution"], 128, 4096, x) - 1448) < 12);
+});
+
+test("tune leaves sliders alone when the game showed the target, and ignores nonsense", () => {
+  const sliders = { Epochs: { left: 0, right: 1000, y: 5 } };
+  assert.deepStrictEqual(applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: 30 }]).Epochs, { left: 0, right: 1000, y: 5 });
+  assert.deepStrictEqual(applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: "x" }, { name: "Nope", target: 1, shown: 2 }]).Epochs, { left: 0, right: 1000, y: 5 });
+});

@@ -2,7 +2,7 @@ const { BrowserWindow, ipcMain, screen } = require("electron");
 const path = require("node:path");
 const calibration = require("./calibration-store.js");
 const { runApply, startHelper } = require("./clicker.js");
-const { pointFor, sanitize } = require("../apply-targets.js");
+const { pointFor, sanitize, tune } = require("../apply-targets.js");
 
 const { escapeHtml } = require("../render.js");
 
@@ -102,16 +102,30 @@ function registerApplyBridge({ file, hideOverlay, showOverlay, getMode }) {
     return runApply({ helper, points, hideOverlay, showOverlay, rect: game.rect, mode: getMode() });
   }
 
+  async function retune(type, readings) {
+    const game = await gameWindow();
+    if (!game) return { done: 0, aborted: true, reason: "game-not-running" };
+    const store = calibration.load(file);
+    const sliders = calibration.lookup(store, type, game.rect);
+    if (!sliders) return { done: 0, aborted: true, reason: "needs-calibration" };
+    calibration.save(file, calibration.record(store, type, game.rect, tune(type, sliders, readings)));
+    return apply(type, sanitize(type, readings.map((r) => ({ name: r.name, value: r.target }))));
+  }
+
+  const cleanReadings = (type, list) => (Array.isArray(list) ? list : []).filter((r) => r && typeof r.name === "string")
+    .map((r) => ({ name: r.name, target: Number(r.target), shown: Number(r.shown) }));
+
   const fromAdvisor = (e) => Boolean(e.senderFrame && e.senderFrame.url.startsWith(ADVISOR_ORIGIN));
-  const exclusive = (fn) => async (e, type, list) => {
+  const exclusive = (fn, clean = sanitize) => async (e, type, list) => {
     if (!fromAdvisor(e) || typeof type !== "string") return { ok: false, aborted: true, reason: "refused" };
     if (busy) return { ok: false, aborted: true, reason: "busy" };
     busy = true;
-    try { return await fn(type, sanitize(type, list)); } catch (err) { return { ok: false, aborted: true, reason: String(err.message || err) }; } finally { busy = false; }
+    try { return await fn(type, clean(type, list)); } catch (err) { return { ok: false, aborted: true, reason: String(err.message || err) }; } finally { busy = false; }
   };
 
   ipcMain.handle("apply:run", exclusive(apply));
   ipcMain.handle("calibrate:start", exclusive(calibrate));
+  ipcMain.handle("calibrate:tune", exclusive(retune, cleanReadings));
   ipcMain.handle("calibrate:state", async (e, type) => {
     if (!fromAdvisor(e) || busy) return { calibrated: false, reason: busy ? "busy" : "refused" };
     const game = await gameWindow();

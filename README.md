@@ -34,7 +34,8 @@ The overlay can set the AI Lab sliders for you (Windows, game in borderless/wind
 1. Open the AI Lab in game, then press **Calibrate** on Home. Click the left and right end of each of the model type's three sliders (for example Epochs, Sample Window, Clarity Target). This is saved per model type and game window position. Moving or resizing the game window asks for a new calibration.
 2. Blue lines show where Apply will click. Check that they sit on the right spots.
 3. Press **Apply to AI Lab**. The overlay hides, clicks those three sliders, then comes back. Depth, width and the Bronze/Silver/Gold data sliders are shown in the settings grid; set those yourself. Moving the mouse well away (more than ~40px) stops it; a small nudge is ignored.
-4. Set the rest from the settings grid (depth, width, data, architecture, precision, Edge), check the sliders, and press Train yourself.
+4. If a slider lands on a slightly different number, open **Game shows a different number?**, type what the game shows and press **Fix and apply again**. This is remembered for that model type.
+5. Set the rest from the settings grid (depth, width, data, architecture, precision, Edge), check the sliders, and press Train yourself.
 
 If a single click doesn't move the game's sliders, set `"applyMode": "drag"` in `%APPDATA%\aiss-advisor-overlay\settings.json`. Calibration is stored in `calibration.json` next to it.
 

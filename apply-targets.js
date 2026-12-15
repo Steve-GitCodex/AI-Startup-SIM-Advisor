@@ -28,13 +28,41 @@
     return aiLab.sliders(type).map((s) => target(s.name, params[s.name], s.min, s.max, maxima[s.name] ?? s.max));
   }
 
+  const MAX_INSET = 0.2;
+  const insetOf = (calibration) => (Number.isFinite(calibration.inset) ? calibration.inset : 0);
+  const shareOf = (value, min, max) => (max > min ? (value - min) / (max - min) : 0);
+
   function pointFor(calibration, t) {
     if (![t.value, t.min, t.max, calibration.left, calibration.right, calibration.y].every(Number.isFinite)) return null;
-    const share = t.max > t.min ? clampTo((t.value - t.min) / (t.max - t.min), 0, 1) : 0;
+    const inset = insetOf(calibration);
+    const share = inset + clampTo(shareOf(t.value, t.min, t.max), 0, 1) * (1 - 2 * inset);
     return { x: Math.round(calibration.left + share * (calibration.right - calibration.left)), y: Math.round(calibration.y) };
   }
 
+  function solveInset(calibration, range, target, shown) {
+    if (shown <= range.min || shown >= range.max) return null;
+    const old = insetOf(calibration);
+    const clicked = old + clampTo(shareOf(target, range.min, range.max), 0, 1) * (1 - 2 * old);
+    const landed = shareOf(shown, range.min, range.max);
+    if (Math.abs(1 - 2 * landed) < 0.1) return null;
+    const inset = (clicked - landed) / (1 - 2 * landed);
+    return Math.abs(inset) < MAX_INSET ? inset : null;
+  }
 
-  ns.applyTargets = { targets, sanitize, pointFor };
+  function tune(type, sliders, readings) {
+    const known = ranges(type);
+    const usable = (Array.isArray(readings) ? readings : []).filter((r) => r && known.has(r.name) && sliders[r.name] && Number.isFinite(r.target) && Number.isFinite(r.shown) && r.target !== r.shown);
+    const solved = new Map(usable.map((r) => [r.name, solveInset(sliders[r.name], known.get(r.name), r.target, r.shown)]).filter(([, v]) => v !== null));
+    const average = solved.size ? [...solved.values()].reduce((a, b) => a + b, 0) / solved.size : null;
+    const out = { ...sliders };
+    for (const r of usable) {
+      const inset = solved.has(r.name) ? solved.get(r.name) : average;
+      if (inset !== null) out[r.name] = { ...sliders[r.name], inset: +inset.toFixed(5) };
+    }
+    return out;
+  }
+
+
+  ns.applyTargets = { targets, sanitize, pointFor, tune };
   if (typeof module !== "undefined") module.exports = ns.applyTargets;
 })(globalThis);

@@ -62,3 +62,17 @@ test("the edit preview explains an infeasible model", async () => {
   const v = await view({ type: "LLM", targetParamsB: 100000 });
   assert.match(renderHome.previewHtml(v.request, v.result), /Can't train this yet/);
 });
+
+test("the architecture row spans the full width so long names don't run into Depth", async () => {
+  const v = await view({ type: "Vision" });
+  assert.match(renderHome.homeHtml({ ...v, steps: [] }), /<div class="row wide"><span class="k">Architecture<\/span>/);
+});
+
+test("after an Apply, a correction form lists each slider with its target", async () => {
+  const v = await view({ type: "Vision" });
+  const applied = { type: "Vision", targets: [{ name: "Epochs", value: 30, min: 1, max: 100 }] };
+  const html = renderHome.homeHtml({ ...v, steps: [], apply: { available: true, calibrated: true, applied } });
+  assert.match(html, /data-tune="Epochs" data-target="30" value="30"/);
+  assert.match(html, /data-action="tune"/);
+  assert.doesNotMatch(renderHome.homeHtml({ ...v, steps: [], apply: { available: true, calibrated: true } }), /data-action="tune"/);
+});
