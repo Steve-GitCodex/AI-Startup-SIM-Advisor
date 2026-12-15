@@ -25,6 +25,15 @@ test("balanced architecture hits the target size", () => {
   }
 });
 
+test("a requested size is never undershot", () => {
+  for (const type of ["LLM", "Vision", "Speech", "ImageGen", "RL"]) {
+    for (const target of [1, 3, 7, 13, 30, 70, 130]) {
+      const arch = sizing.balancedArchitecture(type, target);
+      assert.ok(arch.paramsB >= target && arch.paramsB <= target * 1.02, `${type} ${target}B gave ${arch.paramsB}B`);
+    }
+  }
+});
+
 test("deployment precision multipliers and serving cost", () => {
   assert.deepStrictEqual(Object.keys(formulas.PRECISION), ["FourBit", "EightBit", "Float16"]);
   assert.strictEqual(formulas.PRECISION.FourBit.ip, 0.7);

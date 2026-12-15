@@ -1,7 +1,7 @@
 (function (root) {
   const ns = (root.AISS = root.AISS || {});
 
-  const VERIFIED = { version: "2.0.8", build: "2.0.8/55bb7795b7a541a7a07ee77953f3103c" };
+  const VERIFIED = { version: "2.0.91", build: "2.0.91/e7227e6a5a53431d8efdeabcaceaa2ed" };
 
   function check(save) {
     const build = (save && save.SaveBuildId) || "";

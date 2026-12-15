@@ -4,6 +4,7 @@
   const LINEAR_TERM_BY_TYPE = { LLM: 50000, SPEECH: 16000, AUDIO: 16000, MULTIMODAL: 80000 };
   const DEFAULT_CONTEXT_PERCENT = 50;
   const PERCENT_STEP = 0.5;
+  const OVERSHOOT = 0.02;
   const IMBALANCE_WEIGHT = 0.001;
 
   const { clamp, clamp01 } = root.AISS.formulas || require("./game-formulas.js");
@@ -33,12 +34,15 @@
   function balancedArchitecture(type, targetParamsB, caps = {}) {
     const depthMax = caps.depthMax ?? 100;
     const widthMax = caps.widthMax ?? 100;
+    const ceiling = targetParamsB * (1 + OVERSHOOT);
     let best = null;
     for (let depth = 0; depth <= depthMax; depth += PERCENT_STEP) {
       for (let width = 0; width <= widthMax; width += PERCENT_STEP) {
         const size = paramsB(type, depth, width);
+        const fits = size >= targetParamsB && size <= ceiling;
         const cost = Math.abs(size - targetParamsB) / targetParamsB + IMBALANCE_WEIGHT * Math.abs(depth - width);
-        if (!best || cost < best.cost) best = { cost, depth, width, size };
+        const rank = [fits ? 0 : 1, cost];
+        if (!best || isBefore(rank, best.rank)) best = { rank, depth, width, size };
       }
     }
     return {
@@ -46,6 +50,11 @@
       depthBlocks: depthBlocks(best.depth), widthDimension: widthDimension(best.width),
     };
   }
+
+  const isBefore = (a, b) => {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+    return false;
+  };
 
   const largestParamsB = (type, caps = {}) => paramsB(type, caps.depthMax ?? 100, caps.widthMax ?? 100);
 

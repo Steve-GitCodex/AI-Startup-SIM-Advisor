@@ -9,11 +9,11 @@ test("the checked build shows no warning", () => {
 });
 
 test("a newer game version warns that numbers may be wrong", () => {
-  const html = gameVersion.warningHtml(gameVersion.check({ SaveBuildId: "2.0.9/abc" }));
-  assert.match(html, /version 2\.0\.9, but the advisor was checked against 2\.0\.8/);
+  const html = gameVersion.warningHtml(gameVersion.check({ SaveBuildId: "2.0.92/abc" }));
+  assert.match(html, /version 2\.0\.92, but the advisor was checked against 2\.0\.91/);
 });
 
 test("a hotfix with the same version number still warns", () => {
-  assert.strictEqual(gameVersion.check({ SaveBuildId: "2.0.8/other" }).status, "rebuilt");
+  assert.strictEqual(gameVersion.check({ SaveBuildId: "2.0.91/other" }).status, "rebuilt");
   assert.strictEqual(gameVersion.check({}).status, "unknown");
 });
