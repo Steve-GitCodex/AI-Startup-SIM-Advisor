@@ -4,7 +4,10 @@ Versions follow semver: **major** for a new UI or a change in how you use the ad
 
 To release: bump `version.js` and `overlay/package.json` (a test fails if they differ), add an entry here, commit, then `git tag vX.Y.Z`.
 
-## 2.0.0 (unreleased): checked against game 2.1.0
+## 2.0.0 (2026-12-15): checked against game 2.1.0
+
+Known limitation: Apply lands Epochs-type sliders exactly but can be a step or two off on wide sliders (Input Resolution, Context Length) and is not yet checked in game for every model type.
+
 
 - Dark one-screen overlay: what you have, next model, overfit/failure/time bars, Do next / Fix it. Footer replaces the 8 tabs.
 - Cash-aware Do next: free changes first, then architecture research ranked by IP per dollar (prices from the game's research catalog).
