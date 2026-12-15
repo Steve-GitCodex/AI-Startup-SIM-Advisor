@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Calibrate sliders</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
+  #prompt { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); background: rgba(14,19,30,.95); color: #e6ebf5; border: 1px solid #2c3f6b; border-radius: 12px; padding: 12px 18px; box-shadow: 0 12px 40px rgba(0,0,0,.5); text-align: center; }
+  #prompt b { color: #5b8cff; }
+  #prompt small { display: block; color: #8b97b0; margin-top: 4px; }
+  .mark { position: fixed; width: 2px; height: 28px; background: #5b8cff; box-shadow: 0 0 8px #5b8cff; transform: translate(-1px, -14px); }
+  .mark span { position: absolute; top: -18px; left: 6px; color: #e6ebf5; background: rgba(14,19,30,.9); font-size: 11px; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="prompt" hidden></div>
+<div id="marks"></div>
+<script src="calibrate.js"></script>
+</body>
+</html>

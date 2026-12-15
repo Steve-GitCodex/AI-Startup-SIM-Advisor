@@ -44,6 +44,7 @@ function createBubble({ positionFile, onToggle, menuItems, size = 48 }) {
     raise: () => { bubble.setAlwaysOnTop(true, "screen-saver", 1); bubble.moveTop(); },
     resize: (next) => { SIZE = next; lockSize(); },
     setPanelOpen: (open) => bubble.webContents.send("panel:state", open),
+    setStatus: (level) => bubble.webContents.send("bubble:status", level),
   };
 }
 

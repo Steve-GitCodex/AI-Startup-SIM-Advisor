@@ -1,6 +1,6 @@
 {
   "name": "aiss-advisor-overlay",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Always-on-top overlay window for the AI Startup Simulator advisor",
   "main": "main.js",

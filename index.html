@@ -4,66 +4,69 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Training Advisor</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232563eb'/%3E%3Cpath d='M4 11l3-4 2 2 3-5' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%235b8cff'/%3E%3Cpath d='M4 11l3-4 2 2 3-5' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="overlay.css">
+  <link rel="stylesheet" href="theme.css">
   <script>if (new URLSearchParams(location.search).has("overlay")) document.documentElement.classList.add("overlay");</script>
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>Training Advisor</h1>
-      <p id="save-status" class="muted">Loading save…</p>
-    </div>
+  <header class="titlebar">
+    <div class="brand"><div class="logo">AI</div><span>Training Advisor <span class="k" id="advisor-version"></span></span></div>
+    <div class="save"><span class="live"></span><p id="save-status">Loading save…</p></div>
     <div class="slot-picker">
       <label id="slot-label" hidden>Playthrough<select id="slot"></select></label>
       <label class="button secondary">Open file…<input id="save-picker" type="file" accept=".dat" hidden></label>
     </div>
   </header>
 
-  <div class="layout">
-    <form id="request" class="card sidebar" hidden>
-      <h2>Plan a model</h2>
-      <label>Model type<select name="type"></select></label>
-      <label>Model size (billions of parameters)<input name="size" type="number" min="0.1" step="0.1" placeholder="Auto: best for your hardware"></label>
-      <label>Model architecture<select name="architecture"></select></label>
-      <label class="inline"><input type="checkbox" name="edge"> Edge model <span class="muted">(half the training VRAM, less IP, size capped)</span></label>
-      <label>Deployment precision
-        <select name="precision">
-          <option value="Auto">Auto: it will serve customers (4-bit, cheapest to run)</option>
-          <option value="IpOnly">Auto: just for IP, won't be deployed (FP16)</option>
-          <option value="Float16">FP16 / High fidelity (IP ×1.0)</option>
-          <option value="EightBit">8-bit / Balanced (IP ×0.88)</option>
-          <option value="FourBit">4-bit / Low VRAM (IP ×0.7)</option>
-        </select>
-      </label>
-      <details class="fold">
-        <summary>Advanced</summary>
-        <label>Max failure risk (%)<input name="maxFailure" type="number" min="0.5" max="50" step="0.5" value="5"></label>
-        <label>AI Lab compute slider (%)<input name="cuPct" type="number" min="1" max="100" step="1" placeholder="From your save"></label>
-        <label>AI Lab Available Compute (CU)<input name="availableCu" type="number" min="1" step="1" placeholder="Estimated"></label>
-        <label>AI Lab Available VRAM (GB)<input name="availableVramGb" type="number" min="1" step="1" placeholder="Estimated"></label>
-      </details>
-      <p class="muted small">Results update as you change anything.</p>
-    </form>
+  <div class="app" id="main" hidden>
+    <section id="version-warning"></section>
 
-    <main id="main" hidden>
-      <section id="version-warning"></section>
-      <section id="summary" class="chips"></section>
-      <nav class="tabs" role="tablist">
-        <button type="button" data-tab="plan" class="active">Plan</button>
-        <button type="button" data-tab="data">Data</button>
-        <button type="button" data-tab="architecture">Architecture</button>
-        <button type="button" data-tab="precision">Precision</button>
-        <button type="button" data-tab="hardware">Hardware</button>
-        <button type="button" data-tab="money">Money</button>
-        <button type="button" data-tab="services">Services</button>
-        <button type="button" data-tab="about">About</button>
-      </nav>
-      <section id="panel" class="card"></section>
-    </main>
+    <section id="view-home" class="view hud"></section>
+
+    <section id="view-edit" class="view hud" hidden>
+      <div class="sec">
+        <div class="edit-head sec-h"><span>Next model</span><button type="button" data-view="home">Done ✓</button></div>
+        <div id="edit-preview" class="edit-preview"></div>
+        <form id="request">
+          <label>Model type<select name="type" data-seg></select></label>
+          <label>Model size (billions of parameters)<input name="size" type="number" min="0.1" step="0.1" placeholder="Auto: best for your hardware"></label>
+          <label>Architecture<select name="architecture" data-seg></select></label>
+          <label>Will it serve customers?
+            <select name="precision" data-seg>
+              <option value="Auto" data-short="Yes · 4-bit">Auto: it will serve customers (4-bit, cheapest to run)</option>
+              <option value="IpOnly" data-short="IP only · FP16">Auto: just for IP, won't be deployed (FP16)</option>
+              <option value="Float16" data-short="FP16">FP16 / High fidelity (IP ×1.0)</option>
+              <option value="EightBit" data-short="8-bit">8-bit / Balanced (IP ×0.88)</option>
+              <option value="FourBit" data-short="4-bit">4-bit / Low VRAM (IP ×0.7)</option>
+            </select>
+          </label>
+          <label class="inline"><input type="checkbox" name="edge"> Edge model <span class="k">(half the training VRAM, less IP, size capped)</span></label>
+          <details class="fold">
+            <summary>Advanced</summary>
+            <label>Max failure risk (%)<input name="maxFailure" type="number" min="0.5" max="50" step="0.5" value="5"></label>
+            <label>AI Lab compute slider (%)<input name="cuPct" type="number" min="1" max="100" step="1" placeholder="From your save"></label>
+            <label>AI Lab Available Compute (CU)<input name="availableCu" type="number" min="1" step="1" placeholder="Estimated"></label>
+            <label>AI Lab Available VRAM (GB)<input name="availableVramGb" type="number" min="1" step="1" placeholder="Estimated"></label>
+          </details>
+          <p class="k">Changes apply live.</p>
+        </form>
+      </div>
+    </section>
+
+    <section id="view-details" class="view hud" hidden></section>
+    <section id="view-money" class="view hud" hidden></section>
+    <section id="view-services" class="view hud" hidden></section>
   </div>
 
+  <nav class="footer" id="footer" hidden>
+    <button type="button" data-view="home" class="active">Home</button>
+    <button type="button" data-view="details">Details</button>
+    <button type="button" data-view="money">Money</button>
+    <button type="button" data-view="services">Services</button>
+  </nav>
+
+  <script src="version.js"></script>
   <script src="save-source.js"></script>
   <script src="model-types.js"></script>
   <script src="save-reader.js"></script>
@@ -87,6 +90,14 @@
   <script src="service-planner.js"></script>
   <script src="render-services.js"></script>
   <script src="game-version.js"></script>
+  <script src="action-costs.js"></script>
+  <script src="next-steps.js"></script>
+  <script src="apply-targets.js"></script>
+  <script src="render-home.js"></script>
+  <script src="compute.js"></script>
+  <script src="compute-client.js"></script>
+  <script src="segmented.js"></script>
+  <script src="ui-overlay.js"></script>
   <script src="ui.js"></script>
 </body>
 </html>

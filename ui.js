@@ -1,9 +1,13 @@
 (function (root) {
-  const { saveReader, saveSource, cooling, optimizer, diagnosis, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices, gameVersion } = root.AISS;
+  const { saveReader, saveSource, cooling, formulas, modelTypes, architectures, render, renderPanels, money, renderMoney, servicePlanner, renderServices, gameVersion, renderHome, segmented, uiOverlay } = root.AISS;
   const SERVICES_KEY = "aiss-advisor-services";
-  const TAB_KEY = "aiss-advisor-tab";
-  let activeTab = location.hash.slice(1) || localStorage.getItem(TAB_KEY) || "plan";
+  const VIEWS = ["home", "edit", "details", "money", "services"];
+  let activeView = "home";
   let lastView = null;
+  let stepsCache = { key: null, steps: null };
+  const worker = typeof Worker === "function" && location.protocol.startsWith("http") ? new Worker("compute-worker.js") : null;
+  const client = worker && root.AISS.computeClient.createComputeClient(worker);
+  const compute = (kind, payload) => (client ? client.run(kind, payload) : new Promise((resolve) => setTimeout(() => resolve(root.AISS.compute[kind](payload)), 0)));
   const $ = (id) => document.getElementById(id);
   const SLOT_KEY = "aiss-advisor-slot";
   const decoded = new Map();
@@ -22,8 +26,8 @@
     $("save-status").textContent = label;
     $("version-warning").innerHTML = gameVersion.warningHtml(gameVersion.check(save));
     if (isNewPlaythrough) preselectFromLastRun(); else fillArchitectures();
-    $("request").hidden = false;
     $("main").hidden = false;
+    $("footer").hidden = false;
     runRecommendation();
   }
 
@@ -38,7 +42,7 @@
       reservePct: Number(form.elements.reserve.value) || 0,
     };
     localStorage.setItem(SERVICES_KEY, JSON.stringify(serviceOptions));
-    renderTab();
+    renderView();
   }
 
   function showError(err) {
@@ -79,27 +83,61 @@
       targetParamsB: Number(form.get("size")) > 0 ? Number(form.get("size")) : null, maxFailure: (Number(form.get("maxFailure")) || 5) / 100,
       cuPct: Number(form.get("cuPct")) || null, availableCu: Number(form.get("availableCu")) || null, availableVramGb: Number(form.get("availableVramGb")) || null,
     };
-    const result = optimizer.recommend(inventory, request);
-    showHardwareEstimate(result.hardware);
-    lastView = { request, result, findings: diagnosis.diagnose(inventory, request, result) };
-    $("summary").innerHTML = renderPanels.summaryHtml(inventory, result);
-    renderTab();
+    segmented.syncSegments($("request"));
+    document.body.classList.add("updating");
+    const snapshot = inventory;
+    compute("view", { inventory: snapshot, request }).then((out) => {
+      if (!out || snapshot !== inventory) return;
+      document.body.classList.remove("updating");
+      const { result, findings } = out;
+      showHardwareEstimate(result.hardware);
+      lastView = { request, result, findings };
+      uiOverlay.publish(request, result);
+      scheduleSteps();
+      uiOverlay.refreshCalibration(request.type).then(renderView, renderView);
+      renderView();
+    }, (err) => {
+      document.body.classList.remove("updating");
+      $("save-status").textContent = `Couldn't work out a plan: ${err.message}`;
+    });
   }
 
-  function tabHtml(tab, { request, result, findings }) {
-    if (tab === "data") return renderPanels.dataHtml(inventory, request.type, result);
-    if (tab === "architecture") return renderPanels.architectureHtml(request.type, result, inventory);
-    if (tab === "precision") return renderPanels.precisionHtml(result);
-    if (tab === "hardware") return renderPanels.hardwareHtml(inventory, result);
-    if (tab === "money") return renderMoney.moneyHtml(moneyView);
-    if (tab === "services") return renderServices.servicesHtml(serviceSetup && servicePlanner.planServices(serviceSetup, serviceOptions));
-    if (tab === "about") return `<div class="panel-box"><h3>How the numbers are made</h3><ul>${formulas.ASSUMPTIONS.map((a) => `<li>${render.escapeHtml(a)}</li>`).join("")}</ul></div>`;
-    return render.planHtml(request, result, inventory, findings);
+  function scheduleSteps() {
+    const { request, result } = lastView;
+    const key = JSON.stringify([currentSlot, inventory.cash, inventory.facilityLevel, inventory.research.length, request]);
+    if (stepsCache.key === key) return;
+    stepsCache = { key, steps: null };
+    compute("steps", { inventory, request, result }).then((steps) => {
+      if (steps === null || stepsCache.key !== key) return;
+      stepsCache.steps = steps;
+      renderView();
+    }, () => { if (stepsCache.key === key) { stepsCache.steps = []; renderView(); } });
   }
 
-  function renderTab() {
-    for (const b of document.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.tab === activeTab);
-    if (lastView) $("panel").innerHTML = tabHtml(activeTab, lastView);
+  const aboutHtml = () => `<div class="panel-box"><h3>How the numbers are made</h3><p class="k">Advisor v${root.AISS.ADVISOR_VERSION} · checked against game ${root.AISS.gameVersion.VERIFIED.version}</p><ul>${formulas.ASSUMPTIONS.map((a) => `<li>${render.escapeHtml(a)}</li>`).join("")}</ul></div>`;
+
+  function viewHtml(name, { request, result, findings }) {
+    if (name === "details") {
+      return [renderPanels.dataHtml(inventory, request.type, result), renderPanels.architectureHtml(request.type, result, inventory),
+        renderPanels.precisionHtml(result), renderPanels.hardwareHtml(inventory, result), aboutHtml()].map((h) => `<div class="panel-box">${h}</div>`).join("");
+    }
+    if (name === "money") return renderMoney.moneyHtml(moneyView);
+    if (name === "services") return renderServices.servicesHtml(serviceSetup && servicePlanner.planServices(serviceSetup, serviceOptions));
+    return renderHome.homeHtml({ inventory, request, result, findings, steps: stepsCache.steps, apply: uiOverlay.view() });
+  }
+
+  function renderView() {
+    for (const v of VIEWS) $(`view-${v}`).hidden = v !== activeView;
+    for (const b of document.querySelectorAll("#footer button")) b.classList.toggle("active", b.dataset.view === activeView);
+    if (!lastView) return;
+    if (activeView === "edit") $("edit-preview").innerHTML = renderHome.previewHtml(lastView.request, lastView.result);
+    else $(`view-${activeView}`).innerHTML = viewHtml(activeView, lastView);
+  }
+
+  function showView(name) {
+    if (!VIEWS.includes(name)) return;
+    activeView = name;
+    renderView();
   }
 
   async function refreshSlots(slots, changed) {
@@ -140,16 +178,16 @@
   }
 
   function init() {
+    $("advisor-version").textContent = `v${root.AISS.ADVISOR_VERSION}`;
     $("request").elements.type.innerHTML = Object.entries(modelTypes.TYPES)
       .map(([id, def]) => `<option value="${id}">${render.escapeHtml(def.label)}</option>`).join("");
-    for (const b of document.querySelectorAll(".tabs button")) {
-      b.addEventListener("click", () => {
-        activeTab = b.dataset.tab;
-        localStorage.setItem(TAB_KEY, activeTab);
-        renderTab();
-      });
-    }
-    $("panel").addEventListener("change", (e) => { if (e.target.form && e.target.form.id === "svc-form") readServiceForm(e.target.form); });
+    document.addEventListener("click", (e) => {
+      const nav = e.target.closest("[data-view]");
+      if (nav) return showView(nav.dataset.view);
+      const action = e.target.closest("[data-action]");
+      if (action && lastView && !action.disabled && !document.body.classList.contains("updating")) uiOverlay.run(action.dataset.action, lastView.request.type, lastView.result, renderView);
+    });
+    $("view-services").addEventListener("change", (e) => { if (e.target.form && e.target.form.id === "svc-form") readServiceForm(e.target.form); });
     $("request").addEventListener("submit", (e) => { e.preventDefault(); runRecommendation(); });
     let typing = null;
     $("request").addEventListener("input", (e) => {

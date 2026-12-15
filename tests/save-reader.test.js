@@ -76,3 +76,14 @@ test("the AI Lab's Edge switch is read from the save", () => {
   assert.strictEqual(saveReader.extractInventory({ AiLab: { Edge: true } }).lastRun.edge, true);
   assert.strictEqual(saveReader.extractInventory({}).lastRun.edge, false);
 });
+
+test("2.1.0 saves: the coin's Running flag decides whether mining is active", () => {
+  const mining = (running, earned) => saveReader.extractInventory({
+    MiningCoinId: "RVN", DailyMinedCoinValue: earned,
+    MiningCoinStates: [{ CoinId: "RVN", AllocatedComputeUnits: 100, ...(running === undefined ? {} : { Running: running }) }],
+  }).mining.active;
+  assert.strictEqual(mining(false, 5), false);
+  assert.strictEqual(mining(true, 0), true);
+  assert.strictEqual(mining(undefined, 5), true);
+  assert.strictEqual(mining(undefined, 0), false);
+});

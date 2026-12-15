@@ -10,6 +10,12 @@ Double-click **Open Advisor.cmd** (or the desktop shortcut). It starts a small l
 Formulas are ported from the game's own code and checked against it (`node --test tests/*.test.js`).
 Logic files (`game-formulas.js`, `optimizer.js`, `diagnosis.js`, …) have no UI code so they can be ported into an in-game mod.
 
+## Screens
+
+- **Home**: what you have (CU, VRAM, data, architectures, cash), the next model's AI Lab settings, overfit / failure / time bars, and **Do next**. When the model would overfit, the card turns amber and the list becomes **Fix it**.
+- **Do next** only lists moves you can afford today: free changes first (Auto size, Auto architecture), then architecture research ranked by IP per dollar. Research prices, levels and prerequisites come from the game's catalog (`action-costs.js`, read from the 2.1.0 `resources.assets`).
+- Tap the **model chip** (✎) to change type, size, architecture, precision or Edge. **Details**, **Money** and **Services** are in the footer.
+
 ## Overlay window
 
 `Open Overlay.cmd` (or the "AI Startup Advisor Overlay" desktop shortcut) opens the advisor in a small window that stays on top of the game. Run the game in **borderless/windowed** mode; exclusive fullscreen hides every overlay.
@@ -17,6 +23,20 @@ Logic files (`game-formulas.js`, `optimizer.js`, `diagnosis.js`, …) have no UI
 - **Ctrl+Shift+A** show / hide
 - **Ctrl+Shift+O** see-through: solid → 95% → 85%
 - **Ctrl+Shift+C** click-through on/off (clicks pass to the game)
+- **Ctrl+Shift+S** show / hide the one-line strip (also in the bubble's right-click menu)
+
+The **strip** is a small bar you can drag anywhere and leave pinned: status dot, model, expected IP, overfit and time. Click it to open the advisor. The bubble also gets a dot: green = ready, amber = close to a limit, red = would overfit or can't train.
+
+### Apply to AI Lab
+
+The overlay can set the AI Lab sliders for you (Windows, game in borderless/windowed mode):
+
+1. Open the AI Lab in game, then press **Calibrate** on Home. Click the left and right end of each of the model type's three sliders (for example Epochs, Sample Window, Clarity Target). This is saved per model type and game window position. Moving or resizing the game window asks for a new calibration.
+2. Blue lines show where Apply will click. Check that they sit on the right spots.
+3. Press **Apply to AI Lab**. The overlay hides, clicks those three sliders, then comes back. Depth, width and the Bronze/Silver/Gold data sliders are listed with their values for you to set by hand. Moving the mouse yourself stops it at once.
+4. Set the listed items by hand (architecture, dataset, precision, Edge), check the sliders, and press Train yourself.
+
+If a single click doesn't move the game's sliders, set `"applyMode": "drag"` in `%APPDATA%\aiss-advisor-overlay\settings.json`. Calibration is stored in `calibration.json` next to it.
 
 A small round **AI** bubble floats on screen: click it to open/close the advisor, drag it anywhere, right-click it for "Settings…", "Start with Windows" and "Quit". When started with Windows it stays invisible until the game launches.
 

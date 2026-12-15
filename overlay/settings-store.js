@@ -7,6 +7,8 @@ const DEFAULTS = {
   bubbleSize: 48,
   opacity: 1,
   showHint: true,
+  showStrip: false,
+  applyMode: "click",
 };
 
 const CHOICES = {
@@ -16,6 +18,8 @@ const CHOICES = {
   bubbleSize: [40, 48, 60],
   opacity: [1, 0.95, 0.85],
   showHint: [true, false],
+  showStrip: [false, true],
+  applyMode: ["click", "drag"],
 };
 
 function sanitize(raw) {

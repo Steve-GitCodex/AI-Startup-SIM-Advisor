@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Training Advisor strip</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #strip { box-sizing: border-box; height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 6px; border-radius: 999px;
+    background: rgba(14,19,30,.94); border: 1px solid #24304a; color: #e6ebf5; font: 13px "Segoe UI", system-ui, sans-serif; cursor: grab; white-space: nowrap; }
+  .logo { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, #5b8cff, #8b5cf6); display: grid; place-items: center; font-size: 10px; font-weight: 800; flex: none; }
+  .num { font-family: "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .k { color: #8b97b0; }
+  .good { color: #34d399; } .warn { color: #fbbf24; } .bad { color: #f87171; } .idle { color: #5d6a85; }
+  .time { margin-left: auto; }
+</style>
+</head>
+<body>
+<div id="strip"><div class="logo">AI</div><span class="idle">●</span><span class="k">Waiting for the advisor…</span></div>
+<script src="strip.js"></script>
+</body>
+</html>

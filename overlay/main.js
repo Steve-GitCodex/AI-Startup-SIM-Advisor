@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, globalShortcut, screen } = require("electron");
+const { app, BrowserWindow, Menu, globalShortcut, ipcMain, screen } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -7,22 +7,26 @@ const { watchGame } = require("./game-watch.js");
 const { createBubble } = require("./bubble.js");
 const { createSettings, CHOICES } = require("./settings-store.js");
 const { registerSettingsWindow } = require("./settings-window.js");
+const { createStrip } = require("./strip-window.js");
+const { registerApplyBridge } = require("./apply-bridge.js");
 
 const ADVISOR_URL = "http://localhost:47615/?overlay=1";
 const SERVER_SCRIPT = path.join(__dirname, "..", "advisor-server.ps1");
 const BACKGROUND_FLAG = "--background";
 const ICON = path.join(__dirname, "icon.ico");
-const SHORTCUTS = { toggle: "Control+Shift+A", opacity: "Control+Shift+O", clickThrough: "Control+Shift+C" };
+const SHORTCUTS = { toggle: "Control+Shift+A", opacity: "Control+Shift+O", clickThrough: "Control+Shift+C", strip: "Control+Shift+S" };
 const dataFile = (name) => path.join(app.getPath("userData"), name);
 const startedInBackground = process.argv.includes(BACKGROUND_FLAG);
 
 let panel = null;
 let bubble = null;
+let strip = null;
 let settings = null;
 let openSettings = null;
 let clickThrough = false;
 let gameRunning = false;
 let quitting = false;
+let hiddenForApply = null;
 
 function serverUp() {
   return new Promise((resolve) => {
@@ -71,6 +75,7 @@ function defaultBounds() {
 }
 
 function showPanel() {
+  if (hiddenForApply) return;
   healPanel();
   panel.showInactive();
   panel.setAlwaysOnTop(true, "screen-saver");
@@ -100,6 +105,7 @@ const ACTIONS = {
     applySettings({ opacity: steps[(steps.indexOf(settings.get().opacity) + 1) % steps.length] });
   },
   clickThrough: () => setClickThrough(!clickThrough),
+  strip: () => applySettings({ showStrip: !settings.get().showStrip }),
 };
 
 function setStartWithWindows(on) {
@@ -109,6 +115,7 @@ function setStartWithWindows(on) {
 function bubbleMenu() {
   return [
     { label: panel.isVisible() ? "Hide advisor" : "Open advisor", click: togglePanel },
+    { label: "Show strip", type: "checkbox", checked: settings.get().showStrip, click: (item) => applySettings({ showStrip: item.checked }) },
     { label: "Start with Windows (waits for the game)", type: "checkbox", checked: settings.get().startWithWindows, click: (item) => applySettings({ startWithWindows: item.checked }) },
     { label: "Settings…", click: () => openSettings() },
     { type: "separator" },
@@ -124,6 +131,7 @@ function panelMenu() {
       item("Hide / show (works in game)", "toggle"),
       item("See-through: solid → 95% → 85%", "opacity"),
       item("Click-through on/off", "clickThrough"),
+      item("Show / hide strip", "strip"),
       { label: "Settings…", click: () => openSettings() },
       { type: "separator" },
       { label: "Reload", role: "reload" },
@@ -153,7 +161,7 @@ function onGameChange(running, first) {
   showHint();
   const { onGameStart, onGameExit } = settings.get();
   if (running) {
-    if (onGameStart !== "nothing") bubble.show();
+    if (onGameStart !== "nothing" && !hiddenForApply) bubble.show();
     if (onGameStart === "advisor" && !first) showPanel();
   } else if (onGameExit === "hide" && (!first || startedInBackground)) { hidePanel(); bubble.hide(); }
 }
@@ -163,7 +171,7 @@ function createPanel() {
     ...(savedBounds() || defaultBounds()),
     minWidth: 340, minHeight: 260, title: "Training Advisor", backgroundColor: "#0f1115",
     alwaysOnTop: true, show: false, opacity: settings.get().opacity, icon: ICON,
-    webPreferences: { contextIsolation: true, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, "panel-preload.js"), contextIsolation: true, sandbox: true },
   });
   panel.setMenu(panelMenu());
   panel.webContents.on("before-input-event", (e, input) => {
@@ -186,6 +194,24 @@ function createPanel() {
   return panel.loadURL(ADVISOR_URL).catch(() => {});
 }
 
+function readJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
+}
+
+async function hideAllForApply() {
+  hiddenForApply = { panel: panel.isVisible(), strip: strip.isVisible(), bubble: bubble.window.isVisible() };
+  panel.hide(); strip.hide(); bubble.hide();
+}
+
+async function restoreAfterApply() {
+  const was = hiddenForApply;
+  if (!was) return;
+  hiddenForApply = null;
+  if (was.bubble) bubble.show();
+  if (was.strip) strip.show();
+  if (was.panel) showPanel();
+}
+
 function enableAutostartOnce() {
   const marker = dataFile("autostart-set");
   if (fs.existsSync(marker)) return;
@@ -198,6 +224,7 @@ function applySettings(patch) {
   if (typeof patch.startWithWindows === "boolean") setStartWithWindows(next.startWithWindows);
   panel.setOpacity(next.opacity);
   bubble.resize(next.bubbleSize);
+  if (next.showStrip && !hiddenForApply) strip.show(); else strip.hide();
   showHint();
   return next;
 }
@@ -209,8 +236,15 @@ async function start() {
   await ensureServer();
   bubble = createBubble({ positionFile: dataFile("bubble.json"), onToggle: togglePanel, menuItems: bubbleMenu, size: settings.get().bubbleSize });
   await createPanel();
+  strip = createStrip({ getPosition: () => readJson(dataFile("strip.json")), savePosition: (p) => fs.writeFileSync(dataFile("strip.json"), JSON.stringify(p)), onToggle: togglePanel });
+  ipcMain.on("status:update", (e, status) => {
+    if (!e.senderFrame || !e.senderFrame.url.startsWith("http://localhost:47615/") || !status || typeof status !== "object") return;
+    strip.update(status);
+    bubble.setStatus(status.level);
+  });
+  registerApplyBridge({ file: dataFile("calibration.json"), hideOverlay: hideAllForApply, showOverlay: restoreAfterApply, getMode: () => settings.get().applyMode });
   for (const [name, key] of Object.entries(SHORTCUTS)) globalShortcut.register(key, ACTIONS[name]);
-  if (!startedInBackground) { bubble.show(); showPanel(); }
+  if (!startedInBackground) { bubble.show(); showPanel(); if (settings.get().showStrip) strip.show(); }
   watchGame(onGameChange);
   setInterval(healPanel, 30000);
 }
@@ -218,7 +252,7 @@ async function start() {
 app.setAppUserModelId("AISS.TrainingAdvisor");
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", () => { if (bubble) { bubble.show(); showPanel(); } });
+  app.on("second-instance", () => { if (bubble && !hiddenForApply) { bubble.show(); showPanel(); } });
   app.whenReady().then(start);
 }
 app.on("before-quit", () => { quitting = true; });

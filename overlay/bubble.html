@@ -13,11 +13,14 @@
     transition: transform 0.12s ease, filter 0.12s ease;
   }
   #bubble:hover { transform: scale(1.06); filter: brightness(1.1); }
+  #dot { position: absolute; top: 3px; right: 3px; width: 26%; height: 26%; border-radius: 50%; border: 2px solid #0b0f17; display: none; pointer-events: none; }
+  #dot.good { display: block; background: #34d399; } #dot.warn { display: block; background: #fbbf24; } #dot.bad { display: block; background: #f87171; }
   #bubble.open { background: radial-gradient(circle at 35% 30%, #5be39a, #23a866 60%, #136b40); }
 </style>
 </head>
 <body>
   <div id="bubble" title="Training Advisor — click to open, drag to move, right-click for options">AI</div>
+  <div id="dot"></div>
   <script src="bubble-renderer.js"></script>
 </body>
 </html>

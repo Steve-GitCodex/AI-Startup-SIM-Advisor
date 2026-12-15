@@ -1,0 +1,57 @@
+(function (root) {
+  const ns = (root.AISS = root.AISS || {});
+  const { applyTargets, renderHome } = root.AISS;
+  const api = root.overlayApi || null;
+
+  const REASONS = {
+    "game-not-running": "Start the game first.",
+    "game-not-focused": "Couldn't bring the game to the front. Click the game once, then try again.",
+    "needs-calibration": "The game window moved or this model type isn't calibrated. Press Calibrate.",
+    "mouse-moved": "Stopped: you moved the mouse. Nothing else was changed.",
+    "nothing-to-apply": "Nothing to apply.",
+    busy: "Already running.",
+    "window-moved": "Stopped: the game window moved. Press Calibrate again.",
+    "helper-error": "Stopped: the input helper had a problem. Try again.",
+    cancelled: "Calibration cancelled.",
+    refused: "Refused: the request didn't come from the advisor page.",
+  };
+
+  const state = { calibrated: false, message: "", status: null, type: null };
+
+  function view() {
+    return api ? { available: true, calibrated: state.calibrated, message: state.message, status: state.status } : null;
+  }
+
+  async function refreshCalibration(type) {
+    if (!api) return;
+    state.type = type;
+    let r;
+    try { r = await api.calibrationState(type); } catch { r = { calibrated: false }; }
+    if (state.type !== type) return;
+    state.calibrated = Boolean(r.calibrated);
+    state.message = r.calibrated ? "" : REASONS[r.reason] || "Calibrate once so Apply knows where the sliders are.";
+  }
+
+  async function run(action, type, result, rerender) {
+    const targets = applyTargets.targets(result, type);
+    state.status = { text: action === "apply" ? "Applying… keep your hands off the mouse." : "Follow the prompts at the top of the game screen.", tone: "" };
+    rerender();
+    let r;
+    try {
+      r = action === "apply" ? await api.apply(type, targets) : await api.calibrate(type, targets);
+      if (action === "calibrate") await refreshCalibration(type);
+    } catch (err) {
+      r = { ok: false, aborted: true, reason: String((err && err.message) || err) };
+    }
+    const ok = action === "apply" ? !r.aborted : r.ok;
+    const doneText = action === "apply" ? `Set ${r.done} sliders. Check them, set the items listed by hand, then press Train.` : "Calibrated. The blue lines show where Apply will click.";
+    state.status = ok ? { text: doneText, tone: "good" } : { text: REASONS[r.reason] || `Stopped: ${r.reason}`, tone: "warn" };
+    rerender();
+  }
+
+  function publish(request, result) {
+    if (api) api.status(renderHome.statusOf(request, result));
+  }
+
+  ns.uiOverlay = { available: Boolean(api), view, refreshCalibration, run, publish };
+})(globalThis);

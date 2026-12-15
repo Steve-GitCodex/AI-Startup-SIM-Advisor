@@ -1,0 +1,19 @@
+# Changelog
+
+Versions follow semver: **major** for a new UI or a change in how you use the advisor, **minor** for new advice or support for a new game version, **patch** for fixes. Each entry names the game version the formulas were checked against.
+
+To release: bump `version.js` and `overlay/package.json` (a test fails if they differ), add an entry here, commit, then `git tag vX.Y.Z`.
+
+## 2.0.0 (unreleased): checked against game 2.1.0
+
+- Dark one-screen overlay: what you have, next model, overfit/failure/time bars, Do next / Fix it. Footer replaces the 8 tabs.
+- Cash-aware Do next: free changes first, then architecture research ranked by IP per dollar (prices from the game's research catalog).
+- One-line strip window (Ctrl+Shift+S) and a status dot on the bubble.
+- Calibrate + Apply to AI Lab: clicks the model type's three sliders; depth, width and data tiers are listed to set by hand.
+- Reads 2.1.0 saves: uses the new per-coin `Running` flag for mining.
+- Advisor version shown in the title bar and About.
+- Plans are worked out in a background worker, so clicking settings never freezes the page; the edit screen shows the live result while you change it.
+
+## 1.0.0 (`c1ce044`, 2026-12-15): checked against game 2.0.91
+
+Everything before versioning: save reader, verified training formulas, optimizer and diagnosis, all model types, architecture and precision choice, edge models, research bonuses, Money and Services tabs with pricing, the local server with playthrough picker, and the overlay (bubble, settings, start with Windows, Esc to hide).

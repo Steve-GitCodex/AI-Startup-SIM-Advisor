@@ -32,3 +32,6 @@ bubble.addEventListener("contextmenu", (e) => {
 });
 
 window.bubbleApi.onPanelState((open) => bubble.classList.toggle("open", open));
+
+const dot = document.getElementById("dot");
+window.bubbleApi.onStatus((level) => { dot.className = ["good", "warn", "bad"].includes(level) ? level : ""; });

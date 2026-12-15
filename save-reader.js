@@ -97,6 +97,8 @@
       datasets: extractDatasets(packs),
       packs,
       research: save.UnlockedResearchIds || [],
+      cash: Math.max(0, save.WalletBalance || 0),
+      facilityLevel: save.FacilityLevel || 1,
       cooling: { quality: 1, stabilityBonus: 0 },
       lastRun: extractLastRun(save),
       mining: extractMining(save),
@@ -107,7 +109,8 @@
     const state = (save.MiningCoinStates || []).find((c) => c.CoinId === save.MiningCoinId);
     const cu = state ? Math.max(0, state.AllocatedComputeUnits || 0) : 0;
     const earning = (save.DailyMinedCoinValue || 0) > 0 || ((save.HomeMorningBrief || {}).MinedCoinValue || 0) > 0;
-    return { coinId: save.MiningCoinId || null, cu, active: cu > 0 && earning, yields: Boolean(save.MiningYieldsCompute) };
+    const running = state && typeof state.Running === "boolean" ? state.Running : earning;
+    return { coinId: save.MiningCoinId || null, cu, active: cu > 0 && running, yields: Boolean(save.MiningYieldsCompute) };
   }
 
   ns.saveReader = { decryptSave, extractInventory, SaveError };

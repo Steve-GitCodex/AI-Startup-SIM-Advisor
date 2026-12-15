@@ -19,3 +19,10 @@ test("settings persist across instances and survive a corrupt file", () => {
   fs.writeFileSync(file, "{not json");
   assert.deepStrictEqual(createSettings(file).get(), DEFAULTS);
 });
+
+test("the strip starts hidden and Apply clicks by default", () => {
+  assert.strictEqual(DEFAULTS.showStrip, false);
+  assert.strictEqual(DEFAULTS.applyMode, "click");
+  assert.strictEqual(sanitize({ showStrip: true, applyMode: "drag" }).showStrip, true);
+  assert.strictEqual(sanitize({ applyMode: "teleport" }).applyMode, "click");
+});
