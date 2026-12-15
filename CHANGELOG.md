@@ -9,7 +9,9 @@ To release: bump `version.js` and `overlay/package.json` (a test fails if they d
 - Dark one-screen overlay: what you have, next model, overfit/failure/time bars, Do next / Fix it. Footer replaces the 8 tabs.
 - Cash-aware Do next: free changes first, then architecture research ranked by IP per dollar (prices from the game's research catalog).
 - One-line strip window (Ctrl+Shift+S) and a status dot on the bubble.
-- Calibrate + Apply to AI Lab: clicks the model type's three sliders; depth, width and data tiers are listed to set by hand.
+- Overlay status line (game running + shortcuts) now lives in the footer above the tabs instead of an injected bar that covered them.
+- Model settings buttons update in place, so clicks are no longer lost while the plan recalculates.
+- Calibrate + Apply to AI Lab: clicks the model type's three sliders; the rest is read off the settings grid.
 - Reads 2.1.0 saves: uses the new per-coin `Running` flag for mining.
 - Advisor version shown in the title bar and About.
 - Plans are worked out in a background worker, so clicking settings never freezes the page; the edit screen shows the live result while you change it.

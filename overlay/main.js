@@ -140,20 +140,8 @@ function panelMenu() {
   }]);
 }
 
-const HINT_CSS = `#overlay-hint { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 4px 10px; font: 12px system-ui, "Segoe UI", sans-serif;
-  color: #9aa3b2; background: rgba(15,17,21,0.96); border-top: 1px solid #2a2f3a; display: flex; justify-content: space-between; gap: 8px; }
-  #overlay-hint b { color: #e6e9ef; font-weight: 600; } body { padding-bottom: 28px; }`;
-
 function showHint() {
-  if (!settings.get().showHint) {
-    panel.webContents.executeJavaScript(`document.getElementById("overlay-hint")?.remove(); document.body.style.paddingBottom = "0"`).catch(() => {});
-    return;
-  }
-  const game = gameRunning ? "<span style=\"color:#4ade80\">● game running</span>" : "<span>○ game not running</span>";
-  const html = `<span><b>Esc</b>, bubble or <b>Ctrl+Shift+A</b> hide · <b>Ctrl+Shift+C</b> click-through</span>${game}`;
-  panel.webContents.executeJavaScript(`(() => { let el = document.getElementById("overlay-hint");
-    if (!el) { el = document.createElement("div"); el.id = "overlay-hint"; document.body.appendChild(el); }
-    el.innerHTML = ${JSON.stringify(html)}; document.body.style.paddingBottom = ""; })()`).catch(() => {});
+  if (panel && !panel.isDestroyed()) panel.webContents.send("overlay:hint", { show: settings.get().showHint, gameRunning });
 }
 
 function onGameChange(running, first) {
@@ -179,7 +167,7 @@ function createPanel() {
   });
   panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   panel.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("http://localhost:47615/")) e.preventDefault(); });
-  panel.webContents.on("did-finish-load", () => { pageFailed = false; panel.webContents.insertCSS(HINT_CSS); showHint(); });
+  panel.webContents.on("did-finish-load", () => { pageFailed = false; showHint(); });
   panel.webContents.on("did-fail-load", (e, code, desc, url, isMainFrame) => {
     if (!isMainFrame) return;
     pageFailed = true;

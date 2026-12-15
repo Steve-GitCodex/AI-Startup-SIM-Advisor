@@ -15,13 +15,6 @@ test("targets are only the model type's three sliders; depth, width and data tie
   for (const t of targets) assert.ok(t.value >= t.min && t.value <= t.max, t.name);
 });
 
-test("depth, width and data tiers move to the set-by-hand checklist with their values", async () => {
-  const inv = await loadInventory();
-  const result = optimizer.recommend(inv, { type: "LLM", targetParamsB: 8.2 });
-  const list = applyTargets.manualChecklist(result).join(" | ");
-  for (const word of ["Depth", "Width", "Bronze", "Silver", "Gold"]) assert.ok(list.includes(word), word);
-});
-
 test("pointFor maps min, middle and max onto the calibrated track", () => {
   const cal = { left: 100, right: 500, y: 300 };
   const at = (value) => applyTargets.pointFor(cal, { name: "Depth", value, min: 0, max: 100 });
@@ -38,15 +31,6 @@ test("a value above the VRAM cap is clamped to the cap", () => {
 
 test("an infeasible result has no targets", () => {
   assert.deepStrictEqual(applyTargets.targets({ feasible: false }, "LLM"), []);
-});
-
-test("the manual checklist names architecture, dataset and precision", async () => {
-  const inv = await loadInventory();
-  const result = optimizer.recommend(inv, { type: "LLM", targetParamsB: 8.2 });
-  const list = applyTargets.manualChecklist(result).join(" | ");
-  assert.match(list, /Architecture/);
-  assert.match(list, /Dataset/);
-  assert.match(list, /Deployment/);
 });
 
 test("pointFor never leaves the calibrated track, and rejects non-numbers", () => {

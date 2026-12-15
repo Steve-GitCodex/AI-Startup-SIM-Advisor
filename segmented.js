@@ -17,7 +17,12 @@
           syncSegments(form);
         });
       }
-      seg.innerHTML = [...select.options].map((o) => `<button type="button" data-value="${escapeHtml(o.value)}"${o.disabled ? " disabled" : ""} class="${o.value === select.value ? "on" : ""}" title="${escapeHtml(o.textContent)}">${escapeHtml(o.dataset.short || o.textContent.replace(/ \(needs research\)$/, ""))}</button>`).join("");
+      const signature = [...select.options].map((o) => `${o.value}|${o.disabled}|${o.textContent}`).join("\n");
+      if (seg.dataset.signature !== signature) {
+        seg.dataset.signature = signature;
+        seg.innerHTML = [...select.options].map((o) => `<button type="button" data-value="${escapeHtml(o.value)}"${o.disabled ? " disabled" : ""} title="${escapeHtml(o.textContent)}">${escapeHtml(o.dataset.short || o.textContent.replace(/ \(needs research\)$/, ""))}</button>`).join("");
+      }
+      for (const b of seg.children) b.classList.toggle("on", b.dataset.value === select.value);
     }
   }
 

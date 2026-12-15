@@ -62,9 +62,8 @@ input, select { background: var(--card); border: 1px solid var(--line); border-r
 .btn.ghost { flex: 0 0 auto; background: var(--sunk); color: var(--accent); border: 1px solid #2c3f6b; padding: 8px 12px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .apply p { margin: 6px 0 0; }
-.checklist { margin: 2px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
 
-.footer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 8px 14px; background: #0f1522; border-top: 1px solid var(--line); z-index: 60; }
+.footer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px 14px 8px; background: #0f1522; border-top: 1px solid var(--line); z-index: 60; }
 .footer button { flex: 1; padding: 7px 0; border-radius: 7px; background: var(--card); border: 1px solid var(--line); color: var(--muted); cursor: pointer; }
 .footer button.active { color: var(--text); border-color: #2c3f6b; background: #1a2645; }
 
@@ -101,8 +100,15 @@ html.overlay .slot-picker { flex: 1; justify-content: flex-end; }
 .footer[hidden] { display: none; }
 body.updating #view-home .hero, body.updating #view-home .settings, body.updating #view-home .gauges { opacity: .55; transition: opacity .15s; }
 body.updating [data-action] { pointer-events: none; opacity: .45; }
-body:has(#overlay-hint) .footer { bottom: 25px; }
-body:has(#overlay-hint) .app { padding-bottom: 80px; }
 .edit-preview { position: sticky; top: 46px; z-index: 4; background: rgba(14, 19, 30, .97); padding: 4px 0 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 .edit-preview .hero { margin-bottom: 0; }
 body.updating .edit-preview { opacity: .55; }
+.footer .tabs { display: flex; gap: 6px; }
+.statusline { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.statusline[hidden] { display: none; }
+.statusline .keys { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+.statusline kbd { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.game-dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; flex: none; }
+.statusline.on .game-dot { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+.statusline.on #game-state { color: #4ade80; }
+body:has(.statusline:not([hidden])) .app { padding-bottom: 84px; }

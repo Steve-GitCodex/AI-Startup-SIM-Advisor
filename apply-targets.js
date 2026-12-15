@@ -34,23 +34,7 @@
     return { x: Math.round(calibration.left + share * (calibration.right - calibration.left)), y: Math.round(calibration.y) };
   }
 
-  function manualChecklist(result) {
-    if (!result || !result.feasible) return [];
-    const precision = formulas.PRECISION[result.precision];
-    const shape = result.architecture;
-    const tierPct = (result.data && result.data.tierPct) || {};
-    const pctText = (v) => `${Math.round(v * 10) / 10}%`;
-    return [
-      `Depth: ${pctText(shape.depthPercent)}`,
-      `Width: ${pctText(shape.widthPercent)}`,
-      ...TIERS.map(([name, key]) => `${name} data: ${pctText(tierPct[key] || 0)}`),
-      `Architecture: ${result.settings.architecture.name || "None"}`,
-      `Dataset: ${(result.data && result.data.profileId) || "None"}`,
-      `Deployment: ${precision ? precision.label : result.precision}`,
-      ...(result.edge ? ["Edge model: on"] : []),
-    ];
-  }
 
-  ns.applyTargets = { targets, sanitize, pointFor, manualChecklist };
+  ns.applyTargets = { targets, sanitize, pointFor };
   if (typeof module !== "undefined") module.exports = ns.applyTargets;
 })(globalThis);

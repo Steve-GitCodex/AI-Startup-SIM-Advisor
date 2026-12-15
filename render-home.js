@@ -5,7 +5,6 @@
   const modelTypes = root.AISS.modelTypes || require("./model-types.js");
   const formulas = root.AISS.formulas || require("./game-formulas.js");
   const nextSteps = root.AISS.nextSteps || require("./next-steps.js");
-  const applyTargets = root.AISS.applyTargets || require("./apply-targets.js");
   const { escapeHtml, fmt, pct, gameClock, sizeLabel } = render;
 
   const dataMb = (d) => (d ? (d.bronzeMb || 0) + (d.silverMb || 0) + (d.goldMb || 0) : 0);
@@ -76,11 +75,10 @@
     if (!apply || !apply.available) return "";
     const ready = result.feasible && apply.calibrated;
     const why = !result.feasible ? "Nothing to apply yet." : apply.calibrated ? "Clicks each slider to the value above. You press Train." : escapeHtml(apply.message || "Calibrate once so Apply knows where the sliders are.");
-    const checklist = applyTargets.manualChecklist(result).map((c) => `<li>${escapeHtml(c)}</li>`).join("");
     return `<div class="apply"><div class="apply-row">
         <button type="button" class="btn" data-action="apply"${ready ? "" : " disabled"}>Apply to AI Lab</button>
         <button type="button" class="btn ghost" data-action="calibrate"${result.feasible ? "" : " disabled"}>${apply.calibrated ? "Recalibrate" : "Calibrate"}</button></div>
-      <p class="k small">${why}</p>${checklist ? `<p class="k small">Set by hand:</p><ul class="checklist">${checklist}</ul>` : ""}
+      <p class="k small">${why}</p>
       ${apply.status ? `<p class="small ${apply.status.tone || ""}">${escapeHtml(apply.status.text)}</p>` : ""}</div>`;
   }
 

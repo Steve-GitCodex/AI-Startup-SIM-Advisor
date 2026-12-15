@@ -5,4 +5,5 @@ contextBridge.exposeInMainWorld("overlayApi", {
   calibrate: (type, targets) => ipcRenderer.invoke("calibrate:start", type, targets),
   calibrationState: (type) => ipcRenderer.invoke("calibrate:state", type),
   status: (update) => ipcRenderer.send("status:update", update),
+  onHint: (handler) => ipcRenderer.on("overlay:hint", (_e, hint) => handler(hint)),
 });

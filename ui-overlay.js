@@ -44,7 +44,7 @@
       r = { ok: false, aborted: true, reason: String((err && err.message) || err) };
     }
     const ok = action === "apply" ? !r.aborted : r.ok;
-    const doneText = action === "apply" ? `Set ${r.done} sliders. Check them, set the items listed by hand, then press Train.` : "Calibrated. The blue lines show where Apply will click.";
+    const doneText = action === "apply" ? `Set ${r.done} sliders. Check them, then press Train.` : "Calibrated. The blue lines show where Apply will click.";
     state.status = ok ? { text: doneText, tone: "good" } : { text: REASONS[r.reason] || `Stopped: ${r.reason}`, tone: "warn" };
     rerender();
   }
@@ -52,6 +52,16 @@
   function publish(request, result) {
     if (api) api.status(renderHome.statusOf(request, result));
   }
+
+  function showStatusLine(hint) {
+    const line = root.document && root.document.getElementById("statusline");
+    if (!line || !hint) return;
+    line.hidden = !hint.show;
+    line.classList.toggle("on", Boolean(hint.gameRunning));
+    root.document.getElementById("game-state").textContent = hint.gameRunning ? "Game running" : "Game not running";
+  }
+
+  if (api && api.onHint) api.onHint(showStatusLine);
 
   ns.uiOverlay = { available: Boolean(api), view, refreshCalibration, run, publish };
 })(globalThis);
