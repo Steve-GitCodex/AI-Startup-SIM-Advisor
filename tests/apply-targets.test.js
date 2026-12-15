@@ -60,40 +60,40 @@ test("a cap below the minimum does not push the value under the minimum", () => 
   assert.ok(epochs.value >= epochs.min);
 });
 
-test("pointFor shifts clicks inward by the slider's learned inset", () => {
-  const cal = { left: 0, right: 1000, y: 5, inset: 0.02 };
-  const at = (value) => applyTargets.pointFor(cal, { name: "Epochs", value, min: 0, max: 100 }).x;
-  assert.strictEqual(at(0), 24);
-  assert.strictEqual(at(50), 504);
-  assert.strictEqual(at(100), 980);
+const VISION = [["Epochs", 1, 100, 30], ["Batch Size", 16, 1024, 32], ["Input Resolution", 128, 4096, 1448]];
+const fakeGame = (cal, min, max, x, offset) => Math.min(max, Math.max(min, Math.floor(min + (max - min) * (x - cal.left - offset) / (cal.right - cal.left))));
+const applyOnce = (sliders, offset) => VISION.map(([name, min, max, target]) => ({ name, target, shown: fakeGame(sliders[name], min, max, applyTargets.pointFor(sliders[name], { name, value: target, min, max }).x, offset) }));
+
+test("pointFor adds the slider's learned shift in pixels", () => {
+  const cal = { left: 0, right: 990, y: 5, shift: 12 };
+  assert.strictEqual(applyTargets.pointFor(cal, { name: "Epochs", value: 1, min: 1, max: 100 }).x, Math.round(12 + 0.45 * 10));
 });
 
-test("tune learns the inset from what the game showed and then hits the target", () => {
-  const sliders = { Epochs: { left: 224, right: 1262, y: 595 }, "Batch Size": { left: 224, right: 1262, y: 679 }, "Input Resolution": { left: 224, right: 1262, y: 762 } };
-  const readings = [
-    { name: "Epochs", target: 30, shown: 29 },
-    { name: "Batch Size", target: 32, shown: 16 },
-    { name: "Input Resolution", target: 1448, shown: 1423 },
-  ];
-  const tuned = applyTargets.tune("Vision", sliders, readings);
-  assert.ok(tuned.Epochs.inset > 0.005 && tuned.Epochs.inset < 0.05);
-  assert.ok(tuned["Input Resolution"].inset > 0.005 && tuned["Input Resolution"].inset < 0.05);
-  assert.ok(tuned["Batch Size"].inset > 0.005, "a slider stuck at its minimum borrows the others' inset");
-  const game = (cal, min, max, x) => min + (max - min) * (((x - cal.left) / (cal.right - cal.left) - 0.023) / 0.954);
-  const x = applyTargets.pointFor(tuned["Input Resolution"], { name: "Input Resolution", value: 1448, min: 128, max: 4096 }).x;
-  assert.ok(Math.abs(game(tuned["Input Resolution"], 128, 4096, x) - 1448) < 12);
+test("one round of readings from a shifted game makes the next Apply land exactly", () => {
+  const sliders = Object.fromEntries(VISION.map(([name], i) => [name, { left: 285, right: 1325, y: 600 + i * 80 }]));
+  const first = applyOnce(sliders, 15);
+  assert.ok(first.some((r) => r.shown !== r.target), "the shifted game is off before tuning");
+  const tuned = applyTargets.tune("Vision", sliders, first);
+  assert.deepStrictEqual(applyOnce(tuned, 15).map((r) => r.shown), [30, 32, 1448]);
 });
 
-test("tune leaves sliders alone when the game showed the target, and ignores nonsense", () => {
-  const sliders = { Epochs: { left: 0, right: 1000, y: 5 } };
-  assert.deepStrictEqual(applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: 30 }]).Epochs, { left: 0, right: 1000, y: 5 });
-  assert.deepStrictEqual(applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: "x" }, { name: "Nope", target: 1, shown: 2 }]).Epochs, { left: 0, right: 1000, y: 5 });
+test("a second round of readings refines the shift instead of starting over", () => {
+  const sliders = Object.fromEntries(VISION.map(([name], i) => [name, { left: 285, right: 1325, y: 600 + i * 80, shift: 5 }]));
+  const tuned = applyTargets.tune("Vision", sliders, applyOnce(sliders, 20));
+  assert.deepStrictEqual(applyOnce(tuned, 20).map((r) => r.shown), [30, 32, 1448]);
 });
 
-test("pointFor aims a little past the value so a game that rounds down still lands on it", () => {
-  const cal = { left: 0, right: 990, y: 5 };
-  assert.strictEqual(applyTargets.pointFor(cal, { name: "Epochs", value: 30, min: 1, max: 100 }).x, Math.round(29.45 * 10));
-  assert.strictEqual(applyTargets.pointFor(cal, { name: "Epochs", value: 100, min: 1, max: 100 }).x, 990);
-  const batch = applyTargets.pointFor({ left: 0, right: 1008, y: 5 }, { name: "Batch Size", value: 32, min: 16, max: 1024 }).x;
-  assert.strictEqual(batch, Math.round(16 + 0.45 * 16));
+test("a slider stuck at its minimum borrows the other sliders' shift", () => {
+  const sliders = Object.fromEntries(VISION.map(([name], i) => [name, { left: 285, right: 1325, y: 600 + i * 80 }]));
+  const tuned = applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: 28 }, { name: "Batch Size", target: 32, shown: 16 }]);
+  assert.strictEqual(tuned["Batch Size"].shift, tuned.Epochs.shift);
 });
+
+test("tune keeps a slider that already matched on target, and ignores nonsense", () => {
+  const sliders = Object.fromEntries(VISION.map(([name], i) => [name, { left: 285, right: 1325, y: 600 + i * 80 }]));
+  const tuned = applyTargets.tune("Vision", sliders, applyOnce(sliders, 0));
+  assert.deepStrictEqual(applyOnce(tuned, 0).map((r) => r.shown), [30, 32, 1448]);
+  const junk = applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: "x" }, { name: "Nope", target: 1, shown: 2 }]);
+  assert.deepStrictEqual(junk, sliders);
+});
+

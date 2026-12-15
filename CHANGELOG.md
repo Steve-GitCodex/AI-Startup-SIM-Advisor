@@ -9,8 +9,8 @@ To release: bump `version.js` and `overlay/package.json` (a test fails if they d
 - Dark one-screen overlay: what you have, next model, overfit/failure/time bars, Do next / Fix it. Footer replaces the 8 tabs.
 - Cash-aware Do next: free changes first, then architecture research ranked by IP per dollar (prices from the game's research catalog).
 - One-line strip window (Ctrl+Shift+S) and a status dot on the bubble.
-- Apply aims a little past each value because the game rounds slider values down; Batch Size moves in steps of 16, so it aims half a step past.
-- "Game shows a different number?" after Apply: type what the game shows and the advisor learns each slider's offset (the game's sliders don't use the full track you click on), saves it with the calibration, and applies again.
+- Apply aims half a step past each value because the game rounds slider values down.
+- "Game shows a different number?" after Apply: type what the game shows; the advisor narrows down how far each slider sits from where you calibrated it (each reading tightens the estimate), saves it with the calibration and applies again. Usually right after one round, always within two in simulation.
 - Long architecture names get their own row in the settings grid instead of running into Depth.
 - Apply switches to the game more reliably: it retries the focus switch (restoring a minimized game window), and if the game loses focus between sliders it brings it back instead of stopping.
 - Your cursor is put back where it was after Apply, whether the run finishes or stops (unless you grabbed the mouse).
