@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { runApply } = require("../overlay/clicker.js");
 
-function fakeHelper({ foreground = true, focusWorks = true, driftAfter = Infinity } = {}) {
+function fakeHelper({ foreground = true, focusWorks = true, driftAfter = Infinity, driftPx = 50 } = {}) {
   const clicks = [];
   let front = foreground;
   let cursor = { x: 5, y: 5 };
@@ -15,7 +15,7 @@ function fakeHelper({ foreground = true, focusWorks = true, driftAfter = Infinit
       if (cmd.cmd === "setCursor") { cursor = { x: cmd.x, y: cmd.y }; return { ok: true }; }
       if (cmd.cmd === "click") {
         clicks.push([cmd.x, cmd.y]);
-        cursor = clicks.length >= driftAfter ? { x: cmd.x + 50, y: cmd.y } : { x: cmd.x, y: cmd.y };
+        cursor = clicks.length >= driftAfter ? { x: cmd.x + driftPx, y: cmd.y } : { x: cmd.x, y: cmd.y };
         return { ok: true };
       }
       return { error: "unknown" };
@@ -97,4 +97,16 @@ test("a game window that moves during Apply stops it", async () => {
   helper.send = async (cmd) => (cmd.cmd === "game" ? { hwnd: 1, rect: ++games > 2 ? [50, 0, 150, 100] : [0, 0, 100, 100], foreground: true } : base(cmd));
   const r = await runApply({ helper, points: POINTS, delayMs: 0, rect: [0, 0, 100, 100], ...overlay() });
   assert.strictEqual(r.reason, "window-moved");
+});
+
+test("a small hand jitter on the mouse does not stop the sequence", async () => {
+  const helper = fakeHelper({ driftAfter: 1, driftPx: 12 });
+  const r = await runApply({ helper, points: POINTS, delayMs: 0, ...overlay() });
+  assert.deepStrictEqual(r, { done: 3, aborted: false });
+});
+
+test("moving the mouse after the last click still counts as done", async () => {
+  const helper = fakeHelper({ driftAfter: 3 });
+  const r = await runApply({ helper, points: POINTS, delayMs: 0, ...overlay() });
+  assert.deepStrictEqual(r, { done: 3, aborted: false });
 });

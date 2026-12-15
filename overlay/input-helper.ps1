@@ -9,12 +9,12 @@ public static class AdvisorInput {
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
   [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
-  [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public MOUSEINPUT mi; public int pad1; public int pad2; }
+  [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public MOUSEINPUT mi; }
 
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-  [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+  [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] inputs, int size);
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
@@ -27,18 +27,18 @@ public static class AdvisorInput {
 
   static void Button(uint flag) {
     var input = new INPUT { type = 0, mi = new MOUSEINPUT { dwFlags = flag } };
-    SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT)));
+    if (SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT))) != 1) throw new InvalidOperationException("SendInput was blocked (error " + Marshal.GetLastWin32Error() + ")");
   }
 
   public static void Click(int x, int y) {
-    SetCursorPos(x, y); Thread.Sleep(15);
-    Button(LEFTDOWN); Thread.Sleep(30); Button(LEFTUP);
+    SetCursorPos(x, y); Thread.Sleep(50);
+    Button(LEFTDOWN); Thread.Sleep(60); Button(LEFTUP);
   }
 
   public static void Drag(int x1, int y1, int x2, int y2) {
-    SetCursorPos(x1, y1); Thread.Sleep(15);
-    Button(LEFTDOWN);
-    for (int i = 1; i <= 10; i++) { SetCursorPos(x1 + (x2 - x1) * i / 10, y1 + (y2 - y1) * i / 10); Thread.Sleep(10); }
+    SetCursorPos(x1, y1); Thread.Sleep(50);
+    Button(LEFTDOWN); Thread.Sleep(40);
+    for (int i = 1; i <= 10; i++) { SetCursorPos(x1 + (x2 - x1) * i / 10, y1 + (y2 - y1) * i / 10); Thread.Sleep(20); }
     Button(LEFTUP);
   }
 

@@ -9,6 +9,8 @@ To release: bump `version.js` and `overlay/package.json` (a test fails if they d
 - Dark one-screen overlay: what you have, next model, overfit/failure/time bars, Do next / Fix it. Footer replaces the 8 tabs.
 - Cash-aware Do next: free changes first, then architecture research ranked by IP per dollar (prices from the game's research catalog).
 - One-line strip window (Ctrl+Shift+S) and a status dot on the bubble.
+- Apply now actually clicks: the input helper sent mouse presses with the wrong record size, so Windows dropped every one while the cursor still moved. Presses also wait a little longer so the game sees them.
+- A small nudge of the mouse no longer cancels Apply; only a real move (over ~40px) does, and moving after the last click no longer reports a failure.
 - Overlay status line (game running + shortcuts) now lives in the footer above the tabs instead of an injected bar that covered them.
 - Model settings buttons update in place, so clicks are no longer lost while the plan recalculates.
 - Calibrate + Apply to AI Lab: clicks the model type's three sliders; the rest is read off the settings grid.

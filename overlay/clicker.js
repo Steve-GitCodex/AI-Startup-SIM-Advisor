@@ -1,7 +1,7 @@
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const DRIFT_PX = 3;
+const DRIFT_PX = 40;
 const RECT_TOLERANCE_PX = 2;
 const DEFAULT_DELAY_MS = 60;
 const FOCUS_SETTLE_MS = 150;
@@ -91,9 +91,7 @@ async function runApply({ helper, points, hideOverlay, showOverlay, rect = null,
       if (delayMs) await sleep(delayMs);
     }
     const last = await helper.send({ cmd: "cursor" });
-    if (!isPoint(last)) return stop("helper-error");
-    if (drifted(last, expected)) return stop("mouse-moved");
-    await helper.send({ cmd: "setCursor", x: start.x, y: start.y });
+    if (isPoint(last) && !drifted(last, expected)) await helper.send({ cmd: "setCursor", x: start.x, y: start.y });
     return { done, aborted: false };
   } finally {
     await showOverlay();
