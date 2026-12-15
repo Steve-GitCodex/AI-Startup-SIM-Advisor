@@ -16,10 +16,10 @@
     refused: "Refused: the request didn't come from the advisor page.",
   };
 
-  const state = { calibrated: false, message: "", status: null, type: null, applied: null };
+  const state = { calibrated: false, message: "", status: null, type: null };
 
   function view() {
-    return api ? { available: true, calibrated: state.calibrated, message: state.message, status: state.status, applied: state.applied } : null;
+    return api ? { available: true, calibrated: state.calibrated, message: state.message, status: state.status } : null;
   }
 
   async function refreshCalibration(type) {
@@ -32,13 +32,8 @@
     state.message = r.calibrated ? "" : REASONS[r.reason] || "Calibrate once so Apply knows where the sliders are.";
   }
 
-  function readTuning() {
-    return [...root.document.querySelectorAll("[data-tune]")].map((input) => ({ name: input.dataset.tune, target: Number(input.dataset.target), shown: Number(input.value) }));
-  }
-
   async function send(action, type, targets) {
     if (action === "apply") return api.apply(type, targets);
-    if (action === "tune") return api.tune(state.applied ? state.applied.type : type, readTuning());
     return api.calibrate(type, targets);
   }
 
@@ -55,8 +50,6 @@
     }
     const applying = action !== "calibrate";
     const ok = applying ? !r.aborted : r.ok;
-    if (applying && ok && action === "apply") state.applied = { type, targets };
-    if (action === "calibrate" && ok) state.applied = null;
     const doneText = applying ? `Set ${r.done} sliders. Check them, then press Train.` : "Calibrated. The blue lines show where Apply will click.";
     state.status = ok ? { text: doneText, tone: "good" } : { text: REASONS[r.reason] || `Stopped: ${r.reason}`, tone: "warn" };
     rerender();

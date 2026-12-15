@@ -49,3 +49,9 @@ test("validateEnds rejects reversed, too short, slanted or outside clicks", () =
   assert.strictEqual(store.validateEnds({ x: 900, y: 400 }, { x: 3000, y: 400 }, RECT), "outside-game");
   assert.strictEqual(store.validateEnds({ x: NaN, y: 400 }, { x: 1500, y: 400 }, RECT), "outside-game");
 });
+
+test("calibrations made the old way (clicking the track ends) count as stale", () => {
+  const old = { Speech: { rect: [...RECT], sliders: SLIDERS } };
+  assert.strictEqual(store.isStale(old, "Speech", RECT), true);
+  assert.strictEqual(store.lookup(old, "Speech", RECT), null);
+});

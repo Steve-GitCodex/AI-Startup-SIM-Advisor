@@ -18,7 +18,7 @@ test("targets are only the model type's three sliders; depth, width and data tie
 test("pointFor maps min, middle and max onto the calibrated track", () => {
   const cal = { left: 100, right: 500, y: 300 };
   const at = (value) => applyTargets.pointFor(cal, { name: "Depth", value, min: 0, max: 100 });
-  assert.deepStrictEqual([at(0), at(50), at(100)], [{ x: 102, y: 300 }, { x: 302, y: 300 }, { x: 500, y: 300 }]);
+  assert.deepStrictEqual([at(0), at(50), at(100)], [{ x: 101, y: 300 }, { x: 301, y: 300 }, { x: 500, y: 300 }]);
 });
 
 test("a value above the VRAM cap is clamped to the cap", () => {
@@ -60,40 +60,14 @@ test("a cap below the minimum does not push the value under the minimum", () => 
   assert.ok(epochs.value >= epochs.min);
 });
 
-const VISION = [["Epochs", 1, 100, 30], ["Batch Size", 16, 1024, 32], ["Input Resolution", 128, 4096, 1448]];
-const fakeGame = (cal, min, max, x, offset) => Math.min(max, Math.max(min, Math.floor(min + (max - min) * (x - cal.left - offset) / (cal.right - cal.left))));
-const applyOnce = (sliders, offset) => VISION.map(([name, min, max, target]) => ({ name, target, shown: fakeGame(sliders[name], min, max, applyTargets.pointFor(sliders[name], { name, value: target, min, max }).x, offset) }));
-
-test("pointFor adds the slider's learned shift in pixels", () => {
-  const cal = { left: 0, right: 990, y: 5, shift: 12 };
-  assert.strictEqual(applyTargets.pointFor(cal, { name: "Epochs", value: 1, min: 1, max: 100 }).x, Math.round(12 + 0.45 * 10));
+test("pointFor puts the minimum on the min position and the maximum on the max position, a quarter step past the value in between", () => {
+  const cal = { left: 285, right: 1325, y: 600 };
+  const at = (value) => applyTargets.pointFor(cal, { name: "Epochs", value, min: 1, max: 100 }).x;
+  assert.strictEqual(at(1), Math.round(285 + 0.25 / 99 * 1040));
+  assert.strictEqual(at(30), Math.round(285 + 29.25 / 99 * 1040));
+  assert.strictEqual(at(100), 1325);
 });
 
-test("one round of readings from a shifted game makes the next Apply land exactly", () => {
-  const sliders = Object.fromEntries(VISION.map(([name], i) => [name, { left: 285, right: 1325, y: 600 + i * 80 }]));
-  const first = applyOnce(sliders, 15);
-  assert.ok(first.some((r) => r.shown !== r.target), "the shifted game is off before tuning");
-  const tuned = applyTargets.tune("Vision", sliders, first);
-  assert.deepStrictEqual(applyOnce(tuned, 15).map((r) => r.shown), [30, 32, 1448]);
+test("there is no tuning step any more", () => {
+  assert.strictEqual(applyTargets.tune, undefined);
 });
-
-test("a second round of readings refines the shift instead of starting over", () => {
-  const sliders = Object.fromEntries(VISION.map(([name], i) => [name, { left: 285, right: 1325, y: 600 + i * 80, shift: 5 }]));
-  const tuned = applyTargets.tune("Vision", sliders, applyOnce(sliders, 20));
-  assert.deepStrictEqual(applyOnce(tuned, 20).map((r) => r.shown), [30, 32, 1448]);
-});
-
-test("a slider stuck at its minimum borrows the other sliders' shift", () => {
-  const sliders = Object.fromEntries(VISION.map(([name], i) => [name, { left: 285, right: 1325, y: 600 + i * 80 }]));
-  const tuned = applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: 28 }, { name: "Batch Size", target: 32, shown: 16 }]);
-  assert.strictEqual(tuned["Batch Size"].shift, tuned.Epochs.shift);
-});
-
-test("tune keeps a slider that already matched on target, and ignores nonsense", () => {
-  const sliders = Object.fromEntries(VISION.map(([name], i) => [name, { left: 285, right: 1325, y: 600 + i * 80 }]));
-  const tuned = applyTargets.tune("Vision", sliders, applyOnce(sliders, 0));
-  assert.deepStrictEqual(applyOnce(tuned, 0).map((r) => r.shown), [30, 32, 1448]);
-  const junk = applyTargets.tune("Vision", sliders, [{ name: "Epochs", target: 30, shown: "x" }, { name: "Nope", target: 1, shown: 2 }]);
-  assert.deepStrictEqual(junk, sliders);
-});
-

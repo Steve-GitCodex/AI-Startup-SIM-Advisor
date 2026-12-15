@@ -48,9 +48,9 @@ public static class AdvisorInput {
     Button(LEFTUP);
   }
 
-  public static string WaitClick() {
-    while ((GetAsyncKeyState(1) & 0x8000) != 0) Thread.Sleep(10);
-    while ((GetAsyncKeyState(1) & 0x8000) == 0) {
+  public static string WaitClick(int button) {
+    while ((GetAsyncKeyState(button) & 0x8000) != 0) Thread.Sleep(10);
+    while ((GetAsyncKeyState(button) & 0x8000) == 0) {
       if ((GetAsyncKeyState(0x1B) & 0x8000) != 0) return "{\"cancelled\":true}";
       Thread.Sleep(10);
     }
@@ -107,7 +107,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'setCursor' { [void][AdvisorInput]::SetCursorPos([int]$c.x, [int]$c.y); $out = '{"ok":true}' }
       'click' { [AdvisorInput]::Click([int]$c.x, [int]$c.y); $out = '{"ok":true}' }
       'drag' { [AdvisorInput]::Drag([int]$c.x1, [int]$c.y1, [int]$c.x2, [int]$c.y2); $out = '{"ok":true}' }
-      'waitClick' { $out = [AdvisorInput]::WaitClick() }
+      'waitClick' { $button = 1; if ($c.button -eq 'right') { $button = 2 }; $out = [AdvisorInput]::WaitClick($button) }
       'focusGame' { $ok = [AdvisorInput]::FocusGame('AI Startup Simulator'); $out = "{`"ok`":$($ok.ToString().ToLower())}" }
       'game' { $out = [AdvisorInput]::Game('AI Startup Simulator') }
       default { $out = '{"error":"unknown command"}' }

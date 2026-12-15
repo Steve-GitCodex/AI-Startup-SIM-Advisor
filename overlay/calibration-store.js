@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const RECT_TOLERANCE_PX = 2;
+const METHOD = "value-ends";
 
 function load(file) {
   try {
@@ -18,14 +19,14 @@ function save(file, store) {
 }
 
 function record(store, type, rect, sliders) {
-  return { ...store, [type]: { rect: [...rect], sliders } };
+  return { ...store, [type]: { method: METHOD, rect: [...rect], sliders } };
 }
 
 const sameRect = (a, b) => Array.isArray(a) && a.length === 4 && a.every((v, i) => Math.abs(v - b[i]) <= RECT_TOLERANCE_PX);
 
 function isStale(store, type, rect) {
   const entry = store && store[type];
-  return !entry || !sameRect(entry.rect, rect);
+  return !entry || entry.method !== METHOD || !sameRect(entry.rect, rect);
 }
 
 function lookup(store, type, rect) {

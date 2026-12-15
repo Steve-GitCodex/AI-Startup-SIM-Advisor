@@ -71,14 +71,6 @@
     return `<div class="settings">${rows.map((r) => `<div class="row${r.label === "Architecture" ? " wide" : ""}"><span class="k">${escapeHtml(r.label)}</span><span class="v">${escapeHtml(r.value)}${r.note ? ` <span class="k">${escapeHtml(r.note.replace(/^slider /, ""))}</span>` : ""}</span></div>`).join("")}</div>`;
   }
 
-  function tuneHtml(apply) {
-    if (!apply.applied || !apply.applied.targets.length) return "";
-    const rows = apply.applied.targets.map((t) => `<label class="tune-row"><span class="k">${escapeHtml(t.name)}</span><input type="number" step="any" data-tune="${escapeHtml(t.name)}" data-target="${t.value}" value="${t.value}"></label>`).join("");
-    return `<details class="tune"><summary>Game shows a different number?</summary>
-      <p class="k small">Type what the game shows for each slider, then press Fix. The advisor learns the offset and applies again.</p>
-      ${rows}<button type="button" class="btn ghost" data-action="tune">Fix and apply again</button></details>`;
-  }
-
   function applyHtml(result, apply) {
     if (!apply || !apply.available) return "";
     const ready = result.feasible && apply.calibrated;
@@ -87,7 +79,7 @@
         <button type="button" class="btn" data-action="apply"${ready ? "" : " disabled"}>Apply to AI Lab</button>
         <button type="button" class="btn ghost" data-action="calibrate"${result.feasible ? "" : " disabled"}>${apply.calibrated ? "Recalibrate" : "Calibrate"}</button></div>
       <p class="k small">${why}</p>
-      ${apply.status ? `<p class="small ${apply.status.tone || ""}">${escapeHtml(apply.status.text)}</p>` : ""}${tuneHtml(apply)}</div>`;
+      ${apply.status ? `<p class="small ${apply.status.tone || ""}">${escapeHtml(apply.status.text)}</p>` : ""}</div>`;
   }
 
   function stepsHtml(result, findings, steps) {
